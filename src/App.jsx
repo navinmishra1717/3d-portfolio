@@ -1,48 +1,87 @@
-import React, { useEffect, useRef, useState } from 'react';
-import Experience from './components/Experience.jsx';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
+import { useStore } from './state/store.js';
+import { audio } from './audio/AudioManager.js';
+import { input } from './input/InputManager.js';
+import { hasWebGL } from './utils/device.js';
+import { registerFader } from './animation/fader.js';
+import { ErrorBoundary } from './ui/ErrorBoundary.jsx';
+import { FallbackPortfolio } from './ui/FallbackPortfolio.jsx';
+import { IntroScreen } from './ui/IntroScreen.jsx';
+import { HUD } from './ui/HUD.jsx';
+import { RoomOverlay } from './ui/RoomOverlay.jsx';
+import { ChamberMap } from './ui/ChamberMap.jsx';
+import { SettingsPanel } from './ui/SettingsPanel.jsx';
+import { TouchControls } from './ui/TouchControls.jsx';
+
+// The 3D bundle is split out so the fallback page never downloads it.
+const Experience = lazy(() => import('./scene/Experience.jsx'));
+
+function useGlobalActions() {
+  useEffect(() => {
+    return input.on((action) => {
+      const s = useStore.getState();
+      if (action === 'map' && s.phase !== 'loading' && s.phase !== 'intro') s.setMapOpen(!s.mapOpen);
+      if (action === 'mute') s.updateSettings({ muted: !s.settings.muted });
+      if (action === 'panel' && s.phase === 'room') s.togglePanel();
+      if (action === 'help') s.setHelpVisible(!s.helpVisible);
+    });
+  }, []);
+}
+
+function useAudioSettings() {
+  const volume = useStore((s) => s.settings.volume);
+  const muted = useStore((s) => s.settings.muted);
+  const ambience = useStore((s) => s.settings.ambience);
+  useEffect(() => audio.setVolume(volume), [volume]);
+  useEffect(() => audio.setMuted(muted), [muted]);
+  useEffect(() => audio.setAmbience(ambience), [ambience]);
+  useEffect(() => {
+    audio.preload();
+    const onVis = () => (document.hidden ? audio.suspend() : audio.resume());
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+}
 
 export default function App() {
-  const [mode, setMode] = useState('intro');
-  const [activeRoom, setActiveRoom] = useState(null);
-  const [muted, setMuted] = useState(false);
-  const audioRef = useRef(null);
-
+  const fallbackMode = useStore((s) => s.fallbackMode);
+  const contextLost = useStore((s) => s.contextLost);
+  const isTouch = useStore((s) => s.isTouch);
+  const [webgl] = useState(hasWebGL);
+  const [crashed, setCrashed] = useState(false);
+  useGlobalActions();
+  useAudioSettings();
   useEffect(() => {
-    if (!audioRef.current) return;
-    audioRef.current.volume = muted ? 0 : 0.35;
-  }, [muted]);
+    if (fallbackMode) audio.setWind(0);
+  }, [fallbackMode]);
 
-  async function enterCastle() {
-    try {
-      if (audioRef.current) {
-        audioRef.current.currentTime = 0;
-        await audioRef.current.play();
-      }
-    } catch (error) {
-      console.info('Audio could not start. Check the audio file and browser permissions.', error);
-    }
-    setMode('falling');
-  }
+  if (!webgl) return <FallbackPortfolio reason="webgl" />;
+  if (crashed) return <FallbackPortfolio reason="error" />;
+  if (contextLost) return <FallbackPortfolio reason="contextLost" />;
 
-  return <main className="app-shell">
-    <audio ref={audioRef} src="/audio/castle-theme.mp3" loop preload="auto" />
-    <Experience mode={mode} setMode={setMode} activeRoom={activeRoom}
-      setActiveRoom={setActiveRoom} audioRef={audioRef} />
-    <header className="topbar">
-      <a className="brand" href="#" onClick={e=>{e.preventDefault();setMode('intro');setActiveRoom(null);}}>INFINITY<span> / </span>PORTFOLIO</a>
-      <div className="top-actions">
-        <button className="sound-button" onClick={()=>setMuted(v=>!v)}>{muted ? 'SOUND OFF' : 'SOUND ON'}</button>
-        <span className="chapter">A DEVELOPER’S WORLD</span>
+  return (
+    <main className="app">
+      {/* The canvas stays mounted under the simple version so returning is instant. */}
+      <div className="stage" aria-hidden={fallbackMode} style={fallbackMode ? { visibility: 'hidden' } : undefined}>
+        <ErrorBoundary onError={() => setCrashed(true)}>
+          <Suspense fallback={null}>
+            <Experience />
+          </Suspense>
+        </ErrorBoundary>
+        <div className="grade" aria-hidden="true" />
+        <div ref={registerFader} className="fader" aria-hidden="true" />
+        <IntroScreen />
+        <HUD />
+        <RoomOverlay />
+        <ChamberMap />
+        <SettingsPanel />
+        {isTouch && <TouchControls />}
       </div>
-    </header>
-    {mode === 'intro' && <section className="intro-screen">
-      <div className="intro-kicker">AN INTERACTIVE PORTFOLIO EXPERIENCE</div>
-      <h1>WELCOME TO<br/><em>THE INFINITY</em><br/>CASTLE</h1>
-      <p>Fall into another dimension. Explore the rooms.<br/>Discover the mind behind the code.</p>
-      <button className="enter-button" onClick={enterCastle}>ENTER THE CASTLE <span>↗</span></button>
-      <div className="intro-foot">BEST EXPERIENCED WITH HEADPHONES · DESKTOP RECOMMENDED</div>
-    </section>}
-    {mode !== 'intro' && <div className="corner-mark">01 — 05 <span>THE DESCENT</span></div>}
-    <div className="vignette" />
-  </main>;
+      {fallbackMode && (
+        <div className="fallback-layer">
+          <FallbackPortfolio reason="choice" canReturn />
+        </div>
+      )}
+    </main>
+  );
 }
