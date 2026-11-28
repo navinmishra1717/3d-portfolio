@@ -58,7 +58,7 @@ export const useStore = create((set, get) => ({
   contextLost: false,
   shiftId: 0, // increments on every "castle shift" cinematic
   turnId: 0, // increments on every biwa strike that turns the castle 90°
-  layoutVersion: 0, // increments when chambers are reshuffled
+  layoutVersion: 0, // increments if the chamber layout changes
   isTouch: isTouchDevice(),
 
   settings: loadSettings(),

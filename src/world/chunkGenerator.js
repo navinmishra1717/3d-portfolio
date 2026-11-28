@@ -413,7 +413,7 @@ function buildIntroBalcony(b) {
 
 export function generateChunk(index, quality) {
   const rng = createRng(1009 + index * 7919);
-  // A chamber slot (any chamber may occupy it; they reshuffle as the castle turns).
+  // A chamber slot (sized for the largest chamber).
   const slot = slotByChunk[index] ?? null;
   const exclusionsBySide = Object.fromEntries(SIDE_NAMES.map((s) => [s, []]));
   if (slot) exclusionsBySide[slot.side].push(slot.exclusion);

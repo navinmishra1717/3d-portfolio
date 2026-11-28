@@ -7,7 +7,7 @@ const MOVE_KEYS = {
   left: ['KeyA', 'ArrowLeft'],
   right: ['KeyD', 'ArrowRight'],
   run: ['ShiftLeft', 'ShiftRight'],
-  brake: ['Space'],
+  rise: ['Space'],
   dive: ['ShiftLeft', 'ShiftRight'],
 };
 
@@ -17,7 +17,7 @@ class InputManager {
     this.lookDX = 0;
     this.lookDY = 0;
     this.touchMove = { x: 0, y: 0 }; // joystick, -1..1 (y: forward positive)
-    this.touchBrake = false;
+    this.touchRise = false;
     this.touchDive = false;
     this.actions = new Set(); // edge-triggered: interact, return, map, mute, panel, help
     this.enabled = true;

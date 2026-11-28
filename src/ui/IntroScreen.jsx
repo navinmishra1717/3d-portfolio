@@ -79,7 +79,7 @@ export function IntroScreen() {
           )}
         </div>
         <div className="intro-foot" data-reveal>
-          <span>{isTouch ? 'Left thumb to move · right thumb to look' : 'Mouse to look · WASD to move · Shift to dive · Space to slow'}</span>
+          <span>{isTouch ? 'Left thumb to move · right thumb to look' : 'Mouse to look · WASD to move · Space to rise · Shift to dive'}</span>
           <span>Sound on · headphones recommended</span>
           <button className="linkish" onClick={() => useStore.getState().setFallbackMode(true)}>
             View the simple version

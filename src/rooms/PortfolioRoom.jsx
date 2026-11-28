@@ -44,7 +44,7 @@ function useNear(room, range = 75) {
  * plaque and floating location sign, and the room's interactive interior.
  * Positioned in its stratum's local space.
  */
-// Shells depend only on the chamber's size, so they survive reshuffles.
+// Shells depend only on the chamber's size, so they are built once and cached.
 const shellCache = new Map();
 function getShell(room) {
   if (!shellCache.has(room.id)) {

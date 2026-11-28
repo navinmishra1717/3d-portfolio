@@ -35,10 +35,10 @@ function Stratum({ data, room }) {
 /**
  * The endless vertical castle. Strata are generated up front (see useWorld)
  * and recycled by the treadmill as the visitor falls. Chambers are looked up
- * per stratum so a reshuffle simply re-renders them in their new slots.
+ * per stratum from their fixed slots.
  */
 export function InfinityHall({ chunks }) {
-  useStore((s) => s.layoutVersion); // re-render on reshuffle
+  useStore((s) => s.layoutVersion); // re-render if the layout ever changes
   return (
     <group name="infinity-hall">
       {chunks.map((data) => (

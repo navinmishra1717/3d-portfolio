@@ -30,8 +30,8 @@ npm run preview
 |---|---|---|
 | Look | mouse (click the world to capture; drag also works) | drag on the right half |
 | Move / steer | WASD or arrow keys | left joystick |
+| Rise (fly upward) | Space | Rise button |
 | Dive / run | Shift | Dive button |
-| Slow the fall | Space | Slow button |
 | Land near a chamber | E, or steer onto the lantern pier | Land button |
 | Return to the castle | Q, Esc (once the cursor is free), the panel button, or walk to the pier's edge + E | Return button |
 | Chamber map / fast travel | C | map icon |
@@ -69,12 +69,11 @@ With each strike:
 1. The whole castle **turns 90°** about the shaft (randomly clockwise or counter-clockwise). Reduced motion
    uses a fade cut instead.
 2. Room clusters swing and timber groans.
-3. At mid-turn, the five chambers are **reshuffled at random** among the five chamber slots. A visitor inside
-   a chamber keeps it and turns with the castle.
+3. The chambers **always keep their order** (I About at the top through V Contact at the bottom). Only the
+   castle's orientation changes, and a visitor inside a chamber turns with it.
 
 A turn never interrupts a landing or return: it waits until the cinematic ends. Landings, fast travel and the
-compass all follow the new arrangement. First-time visitors start with the chambers in order (I at the top);
-the shuffling begins with the first strike. See `src/animation/castleTurn.js` and `src/world/worldFrame.js`.
+compass all follow the new orientation. See `src/animation/castleTurn.js` and `src/world/worldFrame.js`.
 
 ## Choosing who falls
 
@@ -86,6 +85,8 @@ first or third person, then **Descend**.
   "You" shows a silhouette.
 - Their audio (`public/audio/<name>.mp3`) crossfades in on selection and keeps looping through the fall and
   the chambers. "You" uses the castle theme.
+- Each character has its own flight speeds (`motion: { rise, fall, dive, agility }` in m/s), shown as bars
+  on the card. Zenitsu rises fastest; Inosuke falls and dives fastest.
 - The 3D figure is a procedural body (outfit, hair, prop and colours per entry). Set `model` to a GLB to use
   your own model instead.
 
@@ -122,7 +123,7 @@ src/
     InfinityHall.jsx         renders strata, clusters, light shafts and chambers
     DistantTowers.jsx        far towers with world-space procedural windows
   rooms/
-    roomDefs.js              chamber slots + shuffling, walkable areas, obstacles, stations, landing poses
+    roomDefs.js              chamber slots (fixed order), walkable areas, obstacles, stations, landing poses
     chamberBuilder.js        chamber shell: coffered ceiling, shoji bays, gate, lantern pier, beacons
     PortfolioRoom.jsx        shell + LOD-mounted interior
     interiors/*.jsx          About / Skills / Projects / Experience / Contact set pieces
@@ -131,7 +132,7 @@ src/
     PlayerAvatar.jsx         the third-person wanderer and its procedural animation
     motion.js, collision.js  fall physics, air control, soft shaft walls, wall-sliding collision, proximity
   animation/timelines.js     GSAP cinematics: intro fall, landing, return leap, fast travel
-  animation/castleTurn.js    biwa-driven 90° castle turn + chamber reshuffle
+  animation/castleTurn.js    biwa-driven 90° castle turn (room order never changes)
   scene/                     Canvas, lighting (pooled lights + shadowed key light), atmosphere, post FX
   ui/                        intro, HUD, room panel, chamber map, settings, touch controls, 2D fallback
 ```
@@ -146,7 +147,7 @@ Highlights:
   100k instances across six strata render in roughly 150 draw calls.
 - **Impossible space.** Faces mix upright, inverted and sideways rooms, continuous engawa walkways, bridges,
   corridors fading into darkness, and staircases. Open corner voids show rotating room clusters, and every
-  biwa strike turns the whole castle and reshuffles the chambers (see above).
+  biwa strike turns the whole castle 90° while the chambers keep their order (see above).
 - **Lighting.** A fixed pool of point lights follows the nearest lantern anchors (no shader recompiles), plus
   one shadow-casting key light in the nearest chamber. Lanterns and paper bloom, and a fog-matched sky gives
   the depth haze.

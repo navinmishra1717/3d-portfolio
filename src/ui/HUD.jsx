@@ -105,7 +105,7 @@ function ControlsHelp() {
   const rows =
     phase === 'room'
       ? [['WASD', 'walk'], ['Shift', 'run'], ['Tab', 'panel'], ['Q / Esc', 'return to the castle'], ['C', 'chambers'], ['V', 'switch view'], ['H', 'hide help']]
-      : [['WASD', 'steer'], ['Shift', 'dive'], ['Space', 'slow fall'], ['E', 'land'], ['C', 'chambers'], ['V', 'switch view'], ['H', 'hide help']];
+      : [['WASD', 'steer'], ['Shift', 'dive'], ['Space', 'rise'], ['E', 'land'], ['C', 'chambers'], ['V', 'switch view'], ['H', 'hide help']];
   return (
     <div className="help" aria-label="Controls">
       {!locked && <div className="help-lock">Click the world to look around</div>}
@@ -133,7 +133,6 @@ function TurnBanner() {
   return (
     <div className="turn-banner" role="status" key={turnId}>
       <span>The castle turns</span>
-      <small>the chambers have moved</small>
     </div>
   );
 }
@@ -202,10 +201,11 @@ export function HUD() {
               </>
             ) : (
               <>
-                <span className="loc-num" aria-hidden="true">↓</span>
+                <span className="loc-num" aria-hidden="true">{sample.speed < -0.5 ? '↑' : '↓'}</span>
                 <span className="loc-main">Stratum {sample.stratum}</span>
                 <span className="loc-sub">
-                  {Math.round(sample.depth)} m · {sample.speed > 0.5 ? `falling ${sample.speed.toFixed(1)} m/s` : 'still'}
+                  {Math.round(sample.depth)} m ·{' '}
+                  {sample.speed > 0.5 ? `falling ${sample.speed.toFixed(1)} m/s` : sample.speed < -0.5 ? `rising ${(-sample.speed).toFixed(1)} m/s` : 'hovering'}
                   {audioSource === 'procedural' ? ' · procedural score' : ''}
                 </span>
               </>

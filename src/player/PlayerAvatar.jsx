@@ -381,6 +381,7 @@ export function PlayerAvatar() {
     g.rotation.y = s.facing;
 
     s.fall = damp(s.fall, falling ? 1 : 0, 4, dt);
+    s.rise = damp(s.rise ?? 0, vy > 2.2 ? 1 : 0, 4, dt);
     s.walk = damp(s.walk, falling ? 0 : Math.min(1, horiz / PLAYER.WALK_SPEED), 8, dt);
     s.phase += dt * (2 + horiz * 2.4);
     const t = runtime.time;
@@ -388,17 +389,18 @@ export function PlayerAvatar() {
     const flutter = Math.sin(t * 13) * 0.08 + Math.sin(t * 21) * 0.05;
     const { body, legL, legR, armL, armR, skirt, scarf, cloak, prop } = refs;
 
-    if (legL.current) legL.current.rotation.x = swing * (1 - s.fall) + 0.25 * s.fall;
-    if (legR.current) legR.current.rotation.x = -swing * (1 - s.fall) - 0.1 * s.fall;
+    if (legL.current) legL.current.rotation.x = swing * (1 - s.fall) + 0.25 * s.fall + 0.15 * s.rise;
+    if (legR.current) legR.current.rotation.x = -swing * (1 - s.fall) - 0.1 * s.fall + 0.3 * s.rise;
     if (armL.current) {
       armL.current.rotation.x = -swing * 0.7 * (1 - s.fall) - 0.3 * s.fall;
-      armL.current.rotation.z = 0.12 + 1.25 * s.fall + flutter * s.fall;
+      // Rising: arms swept up overhead.
+      armL.current.rotation.z = 0.12 + 1.25 * s.fall + flutter * s.fall + 2.5 * s.rise;
     }
     if (armR.current) {
       armR.current.rotation.x = swing * 0.5 * (1 - s.fall) + (c.prop === 'lantern' || c.prop === 'cane' ? 0.32 : 0.05) - 0.2 * s.fall;
-      armR.current.rotation.z = -0.12 - 1.25 * s.fall - flutter * s.fall;
+      armR.current.rotation.z = -0.12 - 1.25 * s.fall - flutter * s.fall - 2.5 * s.rise;
     }
-    s.lean = damp(s.lean, 0.08 * s.walk + 0.55 * s.fall, 5, dt);
+    s.lean = damp(s.lean, 0.08 * s.walk + 0.55 * s.fall - 0.12 * s.rise, 5, dt);
     if (body.current) {
       body.current.rotation.x = -s.lean;
       body.current.position.y = 0.92 + Math.abs(Math.sin(s.phase)) * 0.03 * s.walk + Math.sin(t * 1.6) * 0.006;

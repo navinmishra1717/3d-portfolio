@@ -80,8 +80,8 @@ export function TouchControls() {
       <div className="touch-buttons">
         {phase === 'falling' && (
           <>
-            <button className="tbtn" {...hold('touchBrake')} aria-label="Slow fall">
-              Slow
+            <button className="tbtn" {...hold('touchRise')} aria-label="Rise">
+              Rise
             </button>
             <button className="tbtn" {...hold('touchDive')} aria-label="Dive">
               Dive
