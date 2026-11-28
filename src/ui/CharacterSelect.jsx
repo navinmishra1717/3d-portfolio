@@ -6,6 +6,30 @@ import { characters } from '../content/characters.js';
 import { input } from '../input/InputManager.js';
 import { playChooseOut } from '../animation/timelines.js';
 
+const STATS = [
+  ['Rise', 'rise'],
+  ['Descent', 'dive'],
+  ['Agility', 'agility'],
+];
+const STAT_MAX = Object.fromEntries(STATS.map(([, k]) => [k, Math.max(...characters.map((c) => c.motion?.[k] ?? 0))]));
+
+/** Flight speeds as bars, relative to the fastest character for each stat. */
+function Stats({ c }) {
+  if (!c.motion) return null;
+  return (
+    <span className="select-stats">
+      {STATS.map(([label, k]) => (
+        <span key={k} className="stat" title={`${c.motion[k]} m/s`}>
+          <span className="stat-label">{label}</span>
+          <span className="stat-bar" aria-label={`${label} ${c.motion[k]} metres per second`}>
+            <i style={{ transform: `scaleX(${c.motion[k] / STAT_MAX[k]})` }} />
+          </span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
 /** The character's image, or a neutral silhouette when there is none (or the file is missing). */
 function Portrait({ c }) {
   const [failed, setFailed] = useState(false);
@@ -103,6 +127,7 @@ export function CharacterSelect() {
             <b>{current.name}</b>
             <small>{current.title}</small>
             <span className="select-blurb">{current.blurb}</span>
+            <Stats c={current} />
           </span>
         </div>
         <button className="select-arrow" onClick={() => step(1)} aria-label="Next character">

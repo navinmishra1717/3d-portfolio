@@ -6,6 +6,7 @@ import { PLAYER } from '../config/constants.js';
 import { input } from '../input/InputManager.js';
 import { roomById, rotY } from '../rooms/roomDefs.js';
 import { insideWalkable } from './collision.js';
+import { characterById } from '../content/characters.js';
 import { worldFrame } from '../world/worldFrame.js';
 import { treadmill } from '../world/treadmill.js';
 import { sharedUniforms } from '../architecture/materials.js';
@@ -96,8 +97,9 @@ export function PlayerController() {
       // While the castle is turning, chambers are in motion: no landing until it settles.
       const { near, land } = worldFrame.turning ? { near: null, land: null } : fallingProximity(runtime.pos);
       stepFalling(dt, move, {
-        brake: input.pressed('brake') || input.touchBrake,
+        rise: input.pressed('rise') || input.touchRise,
         dive: input.pressed('dive') || input.touchDive,
+        motion: characterById[settings.character]?.motion,
         reduced,
         nearRoom: !!near,
       });
@@ -167,7 +169,7 @@ export function PlayerController() {
     }
 
     treadmill.update(runtime.pos.y);
-    audio.setWind(phase === 'falling' || phase === 'entering' || phase === 'returning' ? Math.max(runtime.fallSpeed, phase === 'entering' ? 6 : 0) : 0);
+    audio.setWind(phase === 'falling' || phase === 'entering' || phase === 'returning' ? Math.max(Math.abs(runtime.fallSpeed), phase === 'entering' ? 6 : 0) : 0);
   }, -1);
 
   return null;

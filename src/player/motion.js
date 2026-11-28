@@ -42,18 +42,33 @@ export function fallingProximity(pos) {
 }
 
 /** Free fall through the shaft with air control and soft walls. */
-export function stepFalling(dt, move, { brake, dive, reduced, nearRoom }) {
+const DEFAULT_MOTION = { rise: 7, fall: PLAYER.TERMINAL, dive: PLAYER.TERMINAL_DIVE, agility: PLAYER.AIR_SPEED };
+
+/**
+ * Flight through the shaft: fall by default, rise (Space) or dive (Shift) at
+ * the chosen character's speeds, with air control and soft walls.
+ */
+export function stepFalling(dt, move, { rise, dive, reduced, nearRoom, motion = DEFAULT_MOTION }) {
   const p = runtime.pos;
   const v = runtime.vel;
-  let terminal = reduced ? PLAYER.TERMINAL_REDUCED : PLAYER.TERMINAL;
-  if (dive) terminal = reduced ? PLAYER.TERMINAL : PLAYER.TERMINAL_DIVE;
-  else if (brake) terminal = PLAYER.TERMINAL_BRAKE;
-  else if (nearRoom) terminal = Math.min(terminal, PLAYER.TERMINAL_NEAR_ROOM);
-  v.y = damp(v.y, -terminal, PLAYER.FALL_RESPONSE, dt);
+  // Reduced motion caps every speed so nothing rushes past.
+  const cap = (x) => (reduced ? Math.min(x, PLAYER.TERMINAL_REDUCED) : x);
+  let targetVy;
+  let response = PLAYER.FALL_RESPONSE;
+  if (rise && !dive) {
+    targetVy = cap(motion.rise);
+    response = 1.6;
+  } else if (dive) {
+    targetVy = -cap(motion.dive);
+  } else {
+    targetVy = -cap(nearRoom ? Math.min(motion.fall, PLAYER.TERMINAL_NEAR_ROOM) : motion.fall);
+  }
+  v.y = damp(v.y, targetVy, response, dt);
 
   const { fx, fz, rx, rz } = forwardRight(runtime.yaw);
-  const tx = (fx * move.y + rx * move.x) * PLAYER.AIR_SPEED;
-  const tz = (fz * move.y + rz * move.x) * PLAYER.AIR_SPEED;
+  const agility = motion.agility ?? PLAYER.AIR_SPEED;
+  const tx = (fx * move.y + rx * move.x) * agility;
+  const tz = (fz * move.y + rz * move.x) * agility;
   v.x = damp(v.x, tx, PLAYER.AIR_ACCEL, dt);
   v.z = damp(v.z, tz, PLAYER.AIR_ACCEL, dt);
 
@@ -71,8 +86,9 @@ export function stepFalling(dt, move, { brake, dive, reduced, nearRoom }) {
     }
   }
 
-  // Seamless wrap: the castle repeats every PERIOD metres.
+  // Seamless wrap both ways: the castle repeats every PERIOD metres.
   if (p.y < WORLD.WRAP_Y) p.y += WORLD.PERIOD;
+  else if (v.y > 0 && p.y > WORLD.WRAP_Y + WORLD.PERIOD) p.y -= WORLD.PERIOD;
 
   runtime.fallSpeed = -v.y;
   runtime.speed = v.length();
@@ -82,7 +98,7 @@ export function stepFalling(dt, move, { brake, dive, reduced, nearRoom }) {
   const drift = reduced ? 0 : Math.sin(runtime.time * 0.37) * 0.022 + Math.sin(runtime.time * 0.13) * 0.015;
   const targetRoll = reduced ? 0 : THREE.MathUtils.clamp(-lateral * 0.012, -0.07, 0.07) + drift;
   runtime.roll = damp(runtime.roll, targetRoll, 2.2, dt);
-  const targetFov = reduced ? PLAYER.BASE_FOV : PLAYER.BASE_FOV + THREE.MathUtils.clamp((runtime.fallSpeed - 8) * 0.55, -2, 9);
+  const targetFov = reduced ? PLAYER.BASE_FOV : PLAYER.BASE_FOV + THREE.MathUtils.clamp((Math.abs(v.y) - 8) * 0.55, -2, 10);
   runtime.fov = damp(runtime.fov, targetFov, 2, dt);
   runtime.bob = damp(runtime.bob, 0, 6, dt);
 }

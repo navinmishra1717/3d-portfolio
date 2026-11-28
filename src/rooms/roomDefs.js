@@ -29,8 +29,8 @@ export function rotYInverse(x, z, theta) {
   return [x * c - z * s, x * s + z * c];
 }
 
-// Chamber sizes. Placement is NOT fixed: chambers occupy interchangeable slots
-// and are reshuffled every time the castle turns.
+// Chamber sizes. Each chamber occupies one of five slots, always in order
+// (I About at the top → V Contact at the bottom), whatever way the castle faces.
 const layouts = {
   about: { width: 16, depth: 18, height: 7.5 },
   skills: { width: 14, depth: 15, height: 7 },
@@ -186,32 +186,11 @@ export function placeRoom(room, slot) {
   room.origin = { x: side.origin[0], y: room.floorY, z: side.origin[2] };
 }
 
-// Initial order follows the numerals (I at the top) so first-time visitors meet "About" first.
+// Fixed order: the numerals run top to bottom (I About first).
 rooms.forEach((r, i) => placeRoom(r, slots[i]));
 
 export const roomById = Object.fromEntries(rooms.map((r) => [r.id, r]));
 
 export function roomInChunk(chunk) {
   return rooms.find((r) => r.chunk === chunk) ?? null;
-}
-
-/**
- * Randomly reassign chambers to slots. A chamber the visitor is standing in
- * keeps its slot. Guarantees the arrangement actually changes.
- */
-export function shuffleRooms(lockedId = null) {
-  const movable = rooms.filter((r) => r.id !== lockedId);
-  const free = movable.map((r) => r.slot);
-  if (movable.length < 2) return;
-  let perm;
-  let tries = 0;
-  do {
-    perm = [...free];
-    for (let i = perm.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [perm[i], perm[j]] = [perm[j], perm[i]];
-    }
-    tries++;
-  } while (perm.every((sl, i) => sl === movable[i].slot) && tries < 10);
-  movable.forEach((r, i) => placeRoom(r, slots[perm[i]]));
 }

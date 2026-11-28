@@ -105,6 +105,11 @@ kbd { font-family: var(--sans); }
 .select-text b { font-family: var(--serif); font-weight: 500; font-size: 24px; }
 .select-text small { font-size: 9px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--accent); }
 .select-blurb { font-size: 12px; line-height: 1.55; color: var(--paper-dim); margin-top: 4px; }
+.select-stats { display: grid; gap: 5px; margin-top: 10px; }
+.stat { display: grid; grid-template-columns: 62px 1fr; align-items: center; gap: 10px; }
+.stat-label { font-size: 9px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); }
+.stat-bar { height: 3px; background: rgba(244, 230, 210, 0.12); overflow: hidden; }
+.stat-bar i { display: block; height: 100%; background: var(--accent); transform-origin: left; transition: transform 0.5s ease; box-shadow: 0 0 8px var(--accent); }
 .select-swatches { display: flex; gap: 5px; }
 .select-swatches i { width: 14px; height: 14px; border: 1px solid rgba(255, 255, 255, 0.18); }
 .select-foot { display: grid; justify-items: center; gap: 14px; }

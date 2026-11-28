@@ -1,21 +1,15 @@
 // The castle turns on every biwa strike: the whole structure rotates 90° about
-// the shaft, room clusters swing, and the chambers trade places.
+// the shaft and room clusters swing. The chambers always keep their order
+// (I About → V Contact, top to bottom); only the castle's orientation changes.
 import gsap from 'gsap';
 import { useStore, runtime } from '../state/store.js';
 import { worldFrame } from '../world/worldFrame.js';
-import { shuffleRooms } from '../rooms/roomDefs.js';
 import { audio } from '../audio/AudioManager.js';
 import { fadeTo } from './fader.js';
 
 const TURN_DURATION = 3.4;
 let deferred = false;
 
-function reshuffle(lockedId) {
-  shuffleRooms(lockedId);
-  const store = useStore.getState();
-  store.bumpLayout();
-  store.setNearbyRoom(null);
-}
 
 export function requestCastleTurn() {
   const store = useStore.getState();
@@ -43,8 +37,7 @@ export function requestCastleTurn() {
   audio.playSfx('shift');
 
   const target = worldFrame.angle + (Math.random() < 0.5 ? 1 : -1) * (Math.PI / 2);
-  // A visitor inside a chamber keeps it; they turn with the castle (see controller).
-  const lockedId = store.phase === 'room' ? store.activeRoomId : null;
+  // A visitor inside a chamber turns with the castle (see controller).
   const finish = () => {
     worldFrame.angle = target;
     worldFrame.turning = false;
@@ -53,20 +46,16 @@ export function requestCastleTurn() {
   if (store.settings.reducedMotion) {
     if (store.phase === 'falling') {
       fadeTo(1, 0.35).then(() => {
-        worldFrame.angle = target;
-        reshuffle(lockedId);
         finish();
         fadeTo(0, 0.6);
       });
     } else {
-      reshuffle(lockedId);
       finish();
     }
     return;
   }
 
   gsap.to(worldFrame, { angle: target, duration: TURN_DURATION, ease: 'power2.inOut', onComplete: finish });
-  gsap.delayedCall(TURN_DURATION / 2, () => reshuffle(lockedId));
 }
 
 /** Wire the biwa clock to the castle. Returns an unsubscribe function. */
