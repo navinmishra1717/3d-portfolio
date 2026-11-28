@@ -2,8 +2,16 @@
 // synthesised sound effects. Music starts only after an explicit user gesture
 // and is independent of React, so it keeps playing across every transition.
 import { renderScore } from './proceduralScore.js';
+import { renderBiwaPhrase } from './biwa.js';
+
+const BIWA_PERIOD_FALLBACK_S = 30;
+const MUSIC_LEVEL = 0.9;
+const MUSIC_DUCKED = 0.42; // background dims while the biwa speaks
+const BIWA_LEVEL = 1.45; // the biwa sits clearly above the music
 
 const TRACK_URL = `${import.meta.env.BASE_URL}audio/castle-theme.mp3`;
+const DEFAULT_TRACK = '__castle__';
+const BIWA_URL = `${import.meta.env.BASE_URL}audio/biwa_audio.mp3`;
 const CROSSFADE_S = 0.04;
 
 class AudioManager {
@@ -23,6 +31,106 @@ class AudioManager {
     this.started = false;
     this.preloadPromise = null;
     this.rawTrack = null;
+    // Biwa: a phrase struck at every loop boundary (every ~30 s), on the audio clock.
+    this.biwaBuffer = null;
+    this.biwaListeners = new Set();
+    this.loopStartTime = 0;
+    this.nextBiwaTime = null;
+    this.biwaTimer = null;
+    // Music tracks (castle theme + per-character themes), decoded once and cached.
+    this.trackCache = new Map();
+    this.currentTrack = null;
+    this.defaultBuffer = null;
+    this.pendingTrack = null;
+    this.loadingTrack = null;
+    this.musicSourceGain = null;
+  }
+
+  /** Subscribe to biwa strikes (fires when the strike is heard). Returns unsubscribe. */
+  onBiwa(fn) {
+    this.biwaListeners.add(fn);
+    return () => this.biwaListeners.delete(fn);
+  }
+
+  emitBiwa() {
+    this.biwaListeners.forEach((fn) => {
+      try {
+        fn();
+      } catch (err) {
+        console.error('[audio] biwa listener failed', err);
+      }
+    });
+  }
+
+  /**
+   * Look-ahead scheduler: the phrase is started sample-accurately on the
+   * AudioContext clock every 30 s; listeners fire as it sounds.
+   */
+  startBiwaClock() {
+    clearInterval(this.biwaTimer);
+    if (!this.ctx) {
+      // No Web Audio at all: keep the castle turning on a plain timer.
+      this.biwaTimer = setInterval(() => this.emitBiwa(), BIWA_PERIOD_FALLBACK_S * 1000);
+      return;
+    }
+    // A fixed 30 s clock, independent of whichever music track is looping.
+    const period = BIWA_PERIOD_FALLBACK_S;
+    this.nextBiwaTime = this.loopStartTime + period;
+    this.biwaTimer = setInterval(() => {
+      const ctx = this.ctx;
+      if (!ctx || ctx.state !== 'running') return;
+      const now = ctx.currentTime;
+      while (this.nextBiwaTime < now - 0.05) this.nextBiwaTime += period; // missed (e.g. tab hidden)
+      const at = this.nextBiwaTime;
+      if (at - now < 0.6) {
+        if (this.biwaBuffer) {
+          const src = ctx.createBufferSource();
+          src.buffer = this.biwaBuffer;
+          src.connect(this.biwaGain);
+          src.start(at);
+          this.duckMusic(at, this.biwaBuffer.duration);
+        }
+        setTimeout(() => this.emitBiwa(), Math.max(0, (at - now) * 1000));
+        this.nextBiwaTime += period;
+      }
+    }, 150);
+  }
+
+  /** Dim the soundtrack under the biwa phrase, then let it swell back. */
+  duckMusic(at, duration) {
+    const g = this.musicGain.gain;
+    g.cancelScheduledValues(at - 0.3);
+    g.setValueAtTime(MUSIC_LEVEL, at - 0.3);
+    g.linearRampToValueAtTime(MUSIC_DUCKED, at - 0.02);
+    // Hold the dip while the strike rings out, then swell back over a second.
+    const hold = Math.max(0.8, duration - 0.3);
+    g.setValueAtTime(MUSIC_DUCKED, at + hold);
+    g.linearRampToValueAtTime(MUSIC_LEVEL, at + hold + 1.0);
+  }
+
+  /** The biwa strike: public/audio/biwa_audio.mp3, or the synthesised phrase if that file fails. */
+  async loadBiwa() {
+    if (!this.ctx || this.biwaBuffer) return;
+    try {
+      const r = await fetch(BIWA_URL);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      if ((r.headers.get('content-type') || '').includes('text/html')) throw new Error('file not found');
+      this.biwaBuffer = await this.ctx.decodeAudioData(await r.arrayBuffer());
+      this.biwaSource = 'file';
+    } catch (err) {
+      console.info('[audio] biwa_audio.mp3 unavailable, using the synthesised biwa:', err?.message);
+      this.renderBiwa();
+      this.biwaSource = 'synth';
+    }
+  }
+
+  renderBiwa() {
+    if (!this.ctx || this.biwaBuffer) return;
+    const phrase = renderBiwaPhrase(this.ctx.sampleRate);
+    const b = this.ctx.createBuffer(2, phrase.left.length, phrase.sampleRate);
+    b.copyToChannel(phrase.left, 0);
+    b.copyToChannel(phrase.right, 1);
+    this.biwaBuffer = b;
   }
 
   /** Fetch the soundtrack bytes early (no AudioContext needed yet). */
@@ -48,7 +156,11 @@ class AudioManager {
   async start() {
     if (this.started) return this.source;
     const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return null;
+    if (!Ctx) {
+      this.started = true;
+      this.startBiwaClock();
+      return null;
+    }
     this.ctx = new Ctx();
     // Resume synchronously inside the gesture where possible.
     this.ctx.resume?.();
@@ -56,10 +168,20 @@ class AudioManager {
 
     this.master = this.ctx.createGain();
     this.master.gain.value = 0;
-    this.master.connect(this.ctx.destination);
+    // Gentle limiter so the loud biwa strike never clips.
+    this.limiter = this.ctx.createDynamicsCompressor();
+    this.limiter.threshold.value = -4;
+    this.limiter.knee.value = 6;
+    this.limiter.ratio.value = 8;
+    this.limiter.attack.value = 0.003;
+    this.limiter.release.value = 0.25;
+    this.master.connect(this.limiter).connect(this.ctx.destination);
     this.musicGain = this.ctx.createGain();
-    this.musicGain.gain.value = 0.9;
+    this.musicGain.gain.value = MUSIC_LEVEL;
     this.musicGain.connect(this.master);
+    this.biwaGain = this.ctx.createGain();
+    this.biwaGain.gain.value = BIWA_LEVEL;
+    this.biwaGain.connect(this.master);
     this.sfxGain = this.ctx.createGain();
     this.sfxGain.gain.value = 0.8;
     this.sfxGain.connect(this.master);
@@ -87,7 +209,16 @@ class AudioManager {
       this.source = 'procedural';
     }
     this.buffer = buffer;
+    this.defaultBuffer = buffer;
+    this.trackCache.set(DEFAULT_TRACK, Promise.resolve(buffer));
+    this.currentTrack = DEFAULT_TRACK;
     this.playLoop();
+    if (this.pendingTrack) this.setTrack(this.pendingTrack);
+    // Load the biwa strike off the critical path, then start the 30 s clock.
+    setTimeout(() => {
+      this.loadBiwa().catch((err) => console.info('[audio] biwa unavailable; the castle still turns on schedule', err?.message));
+    }, 200);
+    this.startBiwaClock();
     this.applyVolume(1.6);
     return this.source;
   }
@@ -134,9 +265,78 @@ class AudioManager {
     const src = this.ctx.createBufferSource();
     src.buffer = this.buffer;
     src.loop = true;
-    src.connect(this.musicGain);
-    src.start(this.ctx.currentTime + 0.05);
+    const g = this.ctx.createGain();
+    src.connect(g).connect(this.musicGain);
+    this.loopStartTime = this.ctx.currentTime + 0.05;
+    src.start(this.loopStartTime);
     this.musicSource = src;
+    this.musicSourceGain = g;
+  }
+
+  /** Fetch, decode and loop-prepare a track (cached per URL). */
+  loadTrack(url) {
+    if (!this.trackCache.has(url)) {
+      const p = fetch(url)
+        .then((r) => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          if ((r.headers.get('content-type') || '').includes('text/html')) throw new Error('file not found');
+          return r.arrayBuffer();
+        })
+        .then((bytes) => this.ctx.decodeAudioData(bytes))
+        .then((decoded) => this.makeSeamless(decoded));
+      p.catch(() => this.trackCache.delete(url)); // allow a retry later
+      this.trackCache.set(url, p);
+    }
+    return this.trackCache.get(url);
+  }
+
+  /**
+   * Switch the looping music to `url` (null = the castle theme) with a
+   * crossfade. Rapid calls are fine: only the latest request wins.
+   */
+  async setTrack(url, fade = 1.2) {
+    const target = url || DEFAULT_TRACK;
+    if (!this.ctx || !this.defaultBuffer) {
+      this.pendingTrack = target; // applied once the music has started
+      return;
+    }
+    if (target === this.currentTrack && !this.loadingTrack) return;
+    this.loadingTrack = target;
+    let buffer;
+    try {
+      buffer = await this.loadTrack(target);
+    } catch (err) {
+      console.info(`[audio] could not load "${target}", keeping the current music:`, err?.message);
+      if (this.loadingTrack === target) this.loadingTrack = null;
+      return;
+    }
+    if (this.loadingTrack !== target) return; // superseded by a newer request
+    this.loadingTrack = null;
+    if (target === this.currentTrack) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    // Fade the old loop out…
+    const oldSrc = this.musicSource;
+    const oldGain = this.musicSourceGain;
+    if (oldGain) {
+      oldGain.gain.cancelScheduledValues(t);
+      oldGain.gain.setValueAtTime(oldGain.gain.value, t);
+      oldGain.gain.linearRampToValueAtTime(0, t + fade);
+      oldSrc?.stop(t + fade + 0.05);
+    }
+    // …and the new one in, from its beginning.
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.loop = true;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(1, t + fade);
+    src.connect(g).connect(this.musicGain);
+    src.start(t);
+    this.musicSource = src;
+    this.musicSourceGain = g;
+    this.buffer = buffer;
+    this.currentTrack = target;
   }
 
   setupWind() {

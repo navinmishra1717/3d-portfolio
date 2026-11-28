@@ -28,7 +28,7 @@ export function fallingProximity(pos) {
       runtime.ignoreRoomId = null;
     }
     if (dy < -1 || dy > 34) continue;
-    const [lx, lz] = rotYInverse(pos.x - room.origin.x, pos.z - room.origin.z, room.theta);
+    const { x: lx, z: lz } = room.toLocal(pos.x, pos.y, pos.z);
     if (Math.abs(lx) < 10 && lz > -2 && lz < 22) {
       if (dy < best) {
         best = dy;
@@ -99,7 +99,7 @@ export function stepGround(dt, move, room, { run, reduced }) {
   v.y = 0;
 
   const local = room.toLocal(runtime.pos.x, runtime.pos.y, runtime.pos.z);
-  const [ldx, ldz] = rotYInverse(v.x * dt, v.z * dt, room.theta);
+  const [ldx, ldz] = rotYInverse(v.x * dt, v.z * dt, room.worldTheta);
   const r = resolveMove(room, local.x, local.z, ldx, ldz, PLAYER.RADIUS);
   const w = room.toWorld(r.x, PLAYER.EYE_HEIGHT, r.z);
   // Real displacement → velocity (so sliding along walls feels right).

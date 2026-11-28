@@ -6,16 +6,22 @@ import { rooms } from '../rooms/roomDefs.js';
 import { useStore, runtime } from '../state/store.js';
 import { WORLD } from '../config/constants.js';
 import { periodicDelta } from '../utils/device.js';
+import { worldToCanonical } from '../world/worldFrame.js';
+import { characterById } from '../content/characters.js';
 
 const _fwd = new THREE.Vector3();
 const _d = new THREE.Vector3();
+const _cam = new THREE.Vector3();
+const _accent = new THREE.Color();
 
 /**
  * A fixed pool of point lights that follows the most relevant lantern anchors
  * around the camera. The number of lights never changes (no shader recompiles);
  * lights fade out, jump to a new anchor, and fade back in.
+ * Lives inside the castle's turning frame, so anchors and lights are in
+ * canonical (castle) space and turn with the architecture.
  */
-function LightPool({ count }) {
+export function LightPool({ count }) {
   const lightRefs = useRef([]);
   const frame = useRef(0);
   const slots = useMemo(() => Array.from({ length: count }, () => ({ key: null, next: null, intensity: 0, target: 0, color: new THREE.Color('#ff9a45') })), [count]);
@@ -25,9 +31,13 @@ function LightPool({ count }) {
     frame.current++;
     if (frame.current % 6 === 0) {
       camera.getWorldDirection(_fwd);
+      const [fx, fz] = worldToCanonical(_fwd.x, _fwd.z);
+      _fwd.set(fx, _fwd.y, fz);
+      const [cx, cz] = worldToCanonical(camera.position.x, camera.position.z);
+      _cam.set(cx, camera.position.y, cz);
       const cand = [];
       const consider = (a) => {
-        _d.set(a.x - camera.position.x, a.y - camera.position.y, a.z - camera.position.z);
+        _d.set(a.x - _cam.x, a.y - _cam.y, a.z - _cam.z);
         const dist = _d.length();
         if (dist > 48) return;
         const facing = _d.dot(_fwd) / Math.max(dist, 0.001);
@@ -140,12 +150,25 @@ function ChamberKeyLight({ shadows }) {
 /** A faint warm light carried with the visitor so nearby surfaces always read. */
 function CarriedLight() {
   const ref = useRef();
-  useFrame(({ camera }) => {
+  useFrame(() => {
     if (!ref.current) return;
-    ref.current.position.copy(camera.position);
-    ref.current.position.y += 0.4;
-    const phase = useStore.getState().phase;
-    ref.current.intensity = phase === 'room' ? 4 : 9;
+    const { phase, settings } = useStore.getState();
+    const third = settings.view === 'third';
+    const cc = runtime.chooseCam;
+    if (cc.active) {
+      // Character select: a soft key light from the camera side so the figure isn't a silhouette.
+      ref.current.position.set(cc.x * 0.6, cc.y + 0.9, (cc.z + runtime.pos.z) / 2 + 0.6);
+      ref.current.intensity = 11;
+      // Tint the key toward the chosen character's accent.
+      const accent = characterById[settings.character]?.accent ?? '#ffb27a';
+      ref.current.color.set('#ffb27a').lerp(_accent.set(accent), 0.45);
+      return;
+    }
+    ref.current.color.set('#ffb27a');
+    ref.current.position.copy(runtime.pos);
+    // First person: just above the eyes. Third person: at the wanderer's lantern (avoids blowing out the hat).
+    ref.current.position.y += third ? -0.75 : 0.4;
+    ref.current.intensity = (phase === 'room' ? 4 : 9) * (third ? 0.8 : 1);
   });
   return <pointLight ref={ref} color="#ffb27a" intensity={4} distance={12} decay={2} />;
 }
@@ -156,7 +179,6 @@ export function Lighting({ quality }) {
       <hemisphereLight args={['#ff9b5c', '#2a0e1c', 0.5]} />
       <ambientLight color="#4a2420" intensity={0.35} />
       <directionalLight position={[20, 40, 10]} color="#7a5cff" intensity={0.12} />
-      <LightPool count={quality.poolLights} />
       <ChamberKeyLight shadows={quality.shadows} />
       <CarriedLight />
     </>

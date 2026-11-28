@@ -1,5 +1,6 @@
 import { WORLD } from '../config/constants.js';
 import { roomMeta, projects, experience, skills } from '../content/portfolio.js';
+import { worldFrame, canonicalToWorld, worldToCanonical } from '../world/worldFrame.js';
 
 const S = WORLD.SHAFT_HALF;
 const C = WORLD.CHUNK_HEIGHT;
@@ -28,14 +29,36 @@ export function rotYInverse(x, z, theta) {
   return [x * c - z * s, x * s + z * c];
 }
 
-// Layout per chamber: which stratum, which face, interior size, and props.
+// Chamber sizes. Placement is NOT fixed: chambers occupy interchangeable slots
+// and are reshuffled every time the castle turns.
 const layouts = {
-  about: { chunk: 1, side: 'north', floorY: -40, width: 16, depth: 18, height: 7.5 },
-  skills: { chunk: 2, side: 'east', floorY: -38, width: 14, depth: 15, height: 7 },
-  projects: { chunk: 3, side: 'south', floorY: -40, width: 11, depth: 27, height: 5.8 },
-  experience: { chunk: 4, side: 'west', floorY: -38, width: 9, depth: 30, height: 5.2 },
-  contact: { chunk: 5, side: 'north', floorY: -40, width: 13, depth: 15, height: 9.5 },
+  about: { width: 16, depth: 18, height: 7.5 },
+  skills: { width: 14, depth: 15, height: 7 },
+  projects: { width: 11, depth: 27, height: 5.8 },
+  experience: { width: 9, depth: 30, height: 5.2 },
+  contact: { width: 13, depth: 15, height: 9.5 },
 };
+
+const MAX_W = Math.max(...Object.values(layouts).map((l) => l.width));
+const MAX_H = Math.max(...Object.values(layouts).map((l) => l.height));
+
+/**
+ * Five chamber slots: one per stratum 1–5, each on a shaft face at mid-height.
+ * Every slot reserves room for the largest chamber, so any chamber fits any slot.
+ */
+export const SLOT_FRAME = { u1: MAX_W / 2 + 1.4, bottom: -2, top: MAX_H + 3.4 };
+export const slots = [
+  { chunk: 1, side: 'north', floorY: -40 },
+  { chunk: 2, side: 'east', floorY: -38 },
+  { chunk: 3, side: 'south', floorY: -40 },
+  { chunk: 4, side: 'west', floorY: -38 },
+  { chunk: 5, side: 'north', floorY: -40 },
+].map((sl, index) => ({
+  ...sl,
+  index,
+  exclusion: { u0: -SLOT_FRAME.u1, u1: SLOT_FRAME.u1, v0: sl.floorY + SLOT_FRAME.bottom, v1: sl.floorY + SLOT_FRAME.top },
+}));
+export const slotByChunk = Object.fromEntries(slots.map((sl) => [sl.chunk, sl]));
 
 // Interactive stations and obstacles (room-local metres; interior is z < 0).
 function interiorFor(id, L) {
@@ -98,57 +121,97 @@ function interiorFor(id, L) {
 
 export const rooms = roomMeta.map((meta, index) => {
   const L = layouts[meta.id];
-  const side = SIDES[L.side];
-  const theta = side.theta;
-  const chunkTop = -L.chunk * C;
-  const floorY = chunkTop + L.floorY; // canonical world Y (period space)
-  const origin = { x: side.origin[0], y: floorY, z: side.origin[2] };
   const w2 = L.width / 2;
   const interior = interiorFor(meta.id, L);
 
-  const walkRects = [
-    { x0: -w2 + 0.45, x1: w2 - 0.45, z0: -L.depth + 0.45, z1: -0.3 },
-    { x0: -DOOR.width / 2 + 0.35, x1: DOOR.width / 2 - 0.35, z0: -0.8, z1: 0.8 },
-    { x0: -PLATFORM.width / 2 + 0.4, x1: PLATFORM.width / 2 - 0.4, z0: 0.2, z1: PLATFORM.length - 0.45 },
-  ];
-
-  const toWorld = (lx, ly, lz) => {
-    const [wx, wz] = rotY(lx, lz, theta);
-    return { x: origin.x + wx, y: origin.y + ly, z: origin.z + wz };
-  };
-  const toLocal = (wx, wy, wz) => {
-    const [lx, lz] = rotYInverse(wx - origin.x, wz - origin.z, theta);
-    return { x: lx, y: wy - origin.y, z: lz };
-  };
-
-  return {
+  const room = {
     ...meta,
     index,
-    chunk: L.chunk,
-    side: L.side,
-    theta,
-    origin,
-    floorY,
-    chunkLocalY: L.floorY,
     width: L.width,
     depth: L.depth,
     height: L.height,
-    walkRects,
+    walkRects: [
+      { x0: -w2 + 0.45, x1: w2 - 0.45, z0: -L.depth + 0.45, z1: -0.3 },
+      { x0: -DOOR.width / 2 + 0.35, x1: DOOR.width / 2 - 0.35, z0: -0.8, z1: 0.8 },
+      { x0: -PLATFORM.width / 2 + 0.4, x1: PLATFORM.width / 2 - 0.4, z0: 0.2, z1: PLATFORM.length - 0.45 },
+    ],
     obstacles: interior.obstacles,
     stations: interior.stations,
-    // Exclusion box in face-local coordinates for the facade generator.
-    exclusion: { u0: -w2 - 1.4, u1: w2 + 1.4, v0: L.floorY - 2, v1: L.floorY + L.height + 3.4 },
     // Poses (room-local)
     landingPoint: { x: 0, z: 4.5 }, // on the platform after touchdown
     explorePoint: { x: 0, z: -3.2 }, // inside the threshold
     edgePoint: { x: 0, z: PLATFORM.length - 0.9 }, // platform tip
-    toWorld,
-    toLocal,
-    // yaw that faces into the room (local -Z)
-    yawInward: theta,
-    yawOutward: theta + Math.PI,
+    // Placement (filled by placeRoom): slot, chunk, side, theta, origin, floorY, chunkLocalY
+
+    /** Room-local → canonical (castle) coordinates. */
+    toCanonical(lx, ly, lz) {
+      const [x, z] = rotY(lx, lz, this.theta);
+      return { x: this.origin.x + x, y: this.origin.y + ly, z: this.origin.z + z };
+    },
+    /** Room-local → world coordinates (includes the castle's current turn). */
+    toWorld(lx, ly, lz) {
+      const c = this.toCanonical(lx, ly, lz);
+      const [x, z] = canonicalToWorld(c.x, c.z);
+      return { x, y: c.y, z };
+    },
+    /** World → room-local. */
+    toLocal(wx, wy, wz) {
+      const [cx, cz] = worldToCanonical(wx, wz);
+      const [lx, lz] = rotYInverse(cx - this.origin.x, cz - this.origin.z, this.theta);
+      return { x: lx, y: wy - this.origin.y, z: lz };
+    },
+    /** Facing of the room-local frame in world space. */
+    get worldTheta() {
+      return this.theta + worldFrame.angle;
+    },
+    get yawInward() {
+      return this.worldTheta;
+    },
+    get yawOutward() {
+      return this.worldTheta + Math.PI;
+    },
   };
+  return room;
 });
 
+/** Put a chamber into a slot (updates all derived placement fields). */
+export function placeRoom(room, slot) {
+  const side = SIDES[slot.side];
+  room.slot = slot.index;
+  room.chunk = slot.chunk;
+  room.side = slot.side;
+  room.theta = side.theta;
+  room.chunkLocalY = slot.floorY;
+  room.floorY = -slot.chunk * C + slot.floorY; // canonical Y (period space)
+  room.origin = { x: side.origin[0], y: room.floorY, z: side.origin[2] };
+}
+
+// Initial order follows the numerals (I at the top) so first-time visitors meet "About" first.
+rooms.forEach((r, i) => placeRoom(r, slots[i]));
+
 export const roomById = Object.fromEntries(rooms.map((r) => [r.id, r]));
-export const roomsByChunk = Object.fromEntries(rooms.map((r) => [r.chunk, r]));
+
+export function roomInChunk(chunk) {
+  return rooms.find((r) => r.chunk === chunk) ?? null;
+}
+
+/**
+ * Randomly reassign chambers to slots. A chamber the visitor is standing in
+ * keeps its slot. Guarantees the arrangement actually changes.
+ */
+export function shuffleRooms(lockedId = null) {
+  const movable = rooms.filter((r) => r.id !== lockedId);
+  const free = movable.map((r) => r.slot);
+  if (movable.length < 2) return;
+  let perm;
+  let tries = 0;
+  do {
+    perm = [...free];
+    for (let i = perm.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [perm[i], perm[j]] = [perm[j], perm[i]];
+    }
+    tries++;
+  } while (perm.every((sl, i) => sl === movable[i].slot) && tries < 10);
+  movable.forEach((r, i) => placeRoom(r, slots[perm[i]]));
+}

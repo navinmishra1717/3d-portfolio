@@ -109,8 +109,8 @@ export const projects = [
     links: [{ label: 'Live', href: '#' }],
   },
   {
-    id: 'sora-design',
-    title: 'Sora Design System',
+    id: 'horizon-design',
+    title: 'Horizon Design System',
     year: '2023',
     kind: 'Design System',
     summary:
@@ -129,8 +129,8 @@ export const projects = [
     links: [{ label: 'Repository', href: '#' }],
   },
   {
-    id: 'kumo',
-    title: 'Kumo Chat',
+    id: 'relay',
+    title: 'Relay Chat',
     year: '2021',
     kind: 'Real-time App',
     summary: 'End-to-end encrypted team chat with presence, threads and file sharing over WebSockets.',
@@ -202,9 +202,9 @@ export const contact = {
 
 // Room identities. Geometry and placement live in src/rooms/roomDefs.js.
 export const roomMeta = [
-  { id: 'about', numeral: 'I', kanji: '主', title: 'The Keeper’s Hall', subtitle: 'About Me', accent: '#ffb35c' },
-  { id: 'skills', numeral: 'II', kanji: '術', title: 'The Hall of Arts', subtitle: 'Technical Skills', accent: '#a98bff' },
-  { id: 'projects', numeral: 'III', kanji: '作', title: 'The Gallery of Works', subtitle: 'Projects', accent: '#ff6a4d' },
-  { id: 'experience', numeral: 'IV', kanji: '歴', title: 'The Corridor of Years', subtitle: 'Experience', accent: '#ffd27a' },
-  { id: 'contact', numeral: 'V', kanji: '門', title: 'The Last Gate', subtitle: 'Contact', accent: '#ff8fb0' },
+  { id: 'about', numeral: 'I', title: 'The Keeper’s Hall', subtitle: 'About Me', accent: '#ffb35c' },
+  { id: 'skills', numeral: 'II', title: 'The Hall of Arts', subtitle: 'Technical Skills', accent: '#a98bff' },
+  { id: 'projects', numeral: 'III', title: 'The Gallery of Works', subtitle: 'Projects', accent: '#ff6a4d' },
+  { id: 'experience', numeral: 'IV', title: 'The Corridor of Years', subtitle: 'Experience', accent: '#ffd27a' },
+  { id: 'contact', numeral: 'V', title: 'The Last Gate', subtitle: 'Contact', accent: '#ff8fb0' },
 ];

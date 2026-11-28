@@ -8,6 +8,8 @@ import { PLATFORM } from '../rooms/roomDefs.js';
 import { periodicDelta } from '../utils/device.js';
 import { audio } from '../audio/AudioManager.js';
 import { fadeTo } from './fader.js';
+import { worldFrame } from '../world/worldFrame.js';
+import { BOOM_GROUND, viewDir, shoulderPoint, lookAngles } from '../player/cameraRig.js';
 
 let active = null;
 
@@ -90,7 +92,7 @@ function walkIn(tl, room, at) {
   }
 }
 
-export function playLanding(room) {
+function landingImpl(room) {
   const store = useStore.getState();
   begin('landing');
   store.setNearbyRoom(null);
@@ -138,7 +140,7 @@ export function playLanding(room) {
 }
 
 // ─── Return: out to the pier's edge → leap back into the castle ─────────────
-export function playReturn(room) {
+function returnImpl(room) {
   const store = useStore.getState();
   begin('returning');
   runtime.vel.set(0, 0, 0);
@@ -172,8 +174,9 @@ export function playReturn(room) {
   const walk = THREE.MathUtils.clamp(Math.hypot(local.x, local.z - room.edgePoint.z) / 6.5, 0.8, 3.2);
   const tl = gsap.timeline({
     onComplete: () => {
+      const o = room.toWorld(0, 0, 0);
       const dir = room.toWorld(0, 0, 1);
-      runtime.vel.set((dir.x - room.origin.x) * 2.5, -6, (dir.z - room.origin.z) * 2.5);
+      runtime.vel.set((dir.x - o.x) * 2.5, -6, (dir.z - o.z) * 2.5);
       finish();
     },
   });
@@ -196,7 +199,7 @@ export function playReturn(room) {
 }
 
 // ─── Fast travel (chamber map / accessibility) ─────────────────────────────
-export function playFastTravel(room) {
+function fastTravelImpl(room) {
   const store = useStore.getState();
   begin('landing');
   store.setActiveRoom(room.id);
@@ -228,4 +231,80 @@ export function playFastTravel(room) {
 
 export function isCinematicActive() {
   return !!active;
+}
+
+// Camera targets are computed in world space, so a cinematic waits for an
+// in-progress castle turn to finish (at most a few seconds) before starting.
+let waiting = false;
+function afterTurn(fn) {
+  return (room) => {
+    if (!worldFrame.turning) return fn(room);
+    if (waiting) return null;
+    waiting = true;
+    const retry = () => {
+      if (worldFrame.turning) gsap.delayedCall(0.15, retry);
+      else {
+        waiting = false;
+        fn(room);
+      }
+    };
+    gsap.delayedCall(0.15, retry);
+    return null;
+  };
+}
+
+export const playLanding = afterTurn(landingImpl);
+export const playReturn = afterTurn(returnImpl);
+export const playFastTravel = afterTurn(fastTravelImpl);
+
+// ─── Character select: face the wanderer on the balcony, then step into their view ─
+const PORTRAIT = {
+  // Camera stands out on the balcony looking back at the wanderer (who faces the shaft).
+  cam: { x: 0.5, y: -9.05, z: -11.4 },
+  // Aim below the figure's feet so it stands in the upper frame, above the selection cards.
+  target: { x: 0, y: -10.25, z: -15 },
+};
+
+export function playChooseIn() {
+  const store = useStore.getState();
+  placeAtIntro();
+  store.setPhase('choosing');
+  const cc = runtime.chooseCam;
+  const from = runtime.camPose;
+  const { yaw, pitch } = lookAngles(PORTRAIT.cam, PORTRAIT.target);
+  Object.assign(cc, { active: true, x: from.x, y: from.y, z: from.z, yaw: from.yaw, pitch: from.pitch });
+  active?.kill();
+  if (reduced()) {
+    Object.assign(cc, { ...PORTRAIT.cam, yaw, pitch });
+    return null;
+  }
+  const targetYaw = cc.yaw + Math.atan2(Math.sin(yaw - cc.yaw), Math.cos(yaw - cc.yaw));
+  active = gsap.to(cc, { ...PORTRAIT.cam, yaw: targetYaw, pitch, duration: 2.2, ease: 'power2.inOut', onComplete: () => (active = null) });
+  return active;
+}
+
+/** Fly from the portrait into the chosen view (first / third person), then fall. */
+export function playChooseOut() {
+  const { settings } = useStore.getState();
+  placeAtIntro();
+  const cc = runtime.chooseCam;
+  const target = new THREE.Vector3();
+  if (settings.view === 'third') {
+    const dir = viewDir(runtime.yaw, runtime.pitch, new THREE.Vector3());
+    shoulderPoint(runtime.pos, runtime.yaw, 0, target).addScaledVector(dir, -BOOM_GROUND);
+  } else {
+    target.copy(runtime.pos);
+  }
+  const done = () => {
+    cc.active = false;
+    playIntroFall();
+  };
+  active?.kill();
+  if (reduced()) {
+    done();
+    return null;
+  }
+  const targetYaw = cc.yaw + Math.atan2(Math.sin(runtime.yaw - cc.yaw), Math.cos(runtime.yaw - cc.yaw));
+  active = gsap.to(cc, { x: target.x, y: target.y, z: target.z, yaw: targetYaw, pitch: runtime.pitch, duration: 1.5, ease: 'power2.inOut', onComplete: done });
+  return active;
 }

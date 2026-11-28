@@ -104,8 +104,8 @@ function ControlsHelp() {
   if (!visible || isTouch) return null;
   const rows =
     phase === 'room'
-      ? [['WASD', 'walk'], ['Shift', 'run'], ['Tab', 'panel'], ['Q / Esc', 'return to the castle'], ['C', 'chambers'], ['H', 'hide help']]
-      : [['WASD', 'steer'], ['Shift', 'dive'], ['Space', 'slow fall'], ['E', 'land'], ['C', 'chambers'], ['H', 'hide help']];
+      ? [['WASD', 'walk'], ['Shift', 'run'], ['Tab', 'panel'], ['Q / Esc', 'return to the castle'], ['C', 'chambers'], ['V', 'switch view'], ['H', 'hide help']]
+      : [['WASD', 'steer'], ['Shift', 'dive'], ['Space', 'slow fall'], ['E', 'land'], ['C', 'chambers'], ['V', 'switch view'], ['H', 'hide help']];
   return (
     <div className="help" aria-label="Controls">
       {!locked && <div className="help-lock">Click the world to look around</div>}
@@ -119,6 +119,25 @@ function ControlsHelp() {
   );
 }
 
+/** A brief caption when the biwa sounds and the castle turns. */
+function TurnBanner() {
+  const turnId = useStore((s) => s.turnId);
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (!turnId) return undefined;
+    setShown(true);
+    const t = setTimeout(() => setShown(false), 3600);
+    return () => clearTimeout(t);
+  }, [turnId]);
+  if (!shown) return null;
+  return (
+    <div className="turn-banner" role="status" key={turnId}>
+      <span>The castle turns</span>
+      <small>the chambers have moved</small>
+    </div>
+  );
+}
+
 export function HUD() {
   const phase = useStore((s) => s.phase);
   const muted = useStore((s) => s.settings.muted);
@@ -128,15 +147,21 @@ export function HUD() {
   const setSettingsOpen = useStore((s) => s.setSettingsOpen);
   const activeRoomId = useStore((s) => s.activeRoomId);
   const audioSource = useStore((s) => s.audioSource);
+  const view = useStore((s) => s.settings.view);
   const sample = useRuntimeSample();
-  const inWorld = phase !== 'loading' && phase !== 'intro';
+  const inWorld = phase !== 'loading' && phase !== 'intro' && phase !== 'choosing';
   const room = roomById[activeRoomId];
 
   return (
     <>
       <header className="hud-top">
         <div className="brand">
-          <span className="brand-mark">果</span>
+          <span className="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 16 16" width="14" height="14">
+              <rect x="4" y="3" width="8" height="10" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.2" />
+              <path d="M4 6.5h8M4 9.5h8M6 1.5h4M6 14.5h4" stroke="currentColor" strokeWidth="1.1" />
+            </svg>
+          </span>
           <span>The Endless Castle</span>
         </div>
         <div className="hud-actions">
@@ -177,7 +202,7 @@ export function HUD() {
               </>
             ) : (
               <>
-                <span className="loc-num">深</span>
+                <span className="loc-num" aria-hidden="true">↓</span>
                 <span className="loc-main">Stratum {sample.stratum}</span>
                 <span className="loc-sub">
                   {Math.round(sample.depth)} m · {sample.speed > 0.5 ? `falling ${sample.speed.toFixed(1)} m/s` : 'still'}
@@ -189,7 +214,8 @@ export function HUD() {
           {phase === 'falling' && <Compass sample={sample} />}
           <Prompt />
           <ControlsHelp />
-          {(phase === 'falling' || phase === 'room') && <div className="reticle" aria-hidden="true" />}
+          <TurnBanner />
+          {(phase === 'falling' || phase === 'room') && view !== 'third' && <div className="reticle" aria-hidden="true" />}
         </>
       )}
     </>

@@ -37,10 +37,11 @@ npm run preview
 | Chamber map / fast travel | C | map icon |
 | Toggle the room panel | Tab | panel button |
 | Mute | M | speaker icon |
+| Switch first / third person | V (also on the title screen and in Settings) | Settings |
 | Hide help | H | |
 
-Settings (gear icon) cover look sensitivity, invert Y, reduced motion, graphics quality, volume and
-ambience. They are saved in `localStorage`. Reduced motion follows the OS preference by default.
+Settings (gear icon) cover the camera view (first or third person), look sensitivity, invert Y,
+reduced motion, graphics quality, volume and ambience. They are saved in `localStorage`. Reduced motion follows the OS preference by default.
 It removes camera roll, sway and head-bob, and replaces flights with fades.
 
 ## Make it yours
@@ -56,6 +57,47 @@ into textures.
 - **Soundtrack:** `public/audio/castle-theme.mp3` (the file you supplied, about 30 s). Use only music you own or
   have licensed. If the file is missing or can't be decoded, an **original procedural 30-second score**
   plays instead. Add `?score=procedural` to the URL to hear it on purpose.
+
+## The biwa and the turning castle
+
+Every 30 seconds, on the soundtrack's loop boundary, a **biwa** phrase is struck. It is an original phrase
+synthesised in `src/audio/biwa.js`: a plectrum strike, a buzzing *sawari* timbre and a bent final note, played
+sample-accurately on the Web Audio clock on its own louder bus. The soundtrack dips to about half its level
+under the phrase and swells back afterwards, and a limiter on the master bus prevents clipping.
+With each strike:
+
+1. The whole castle **turns 90°** about the shaft (randomly clockwise or counter-clockwise). Reduced motion
+   uses a fade cut instead.
+2. Room clusters swing and timber groans.
+3. At mid-turn, the five chambers are **reshuffled at random** among the five chamber slots. A visitor inside
+   a chamber keeps it and turns with the castle.
+
+A turn never interrupts a landing or return: it waits until the cinematic ends. Landings, fast travel and the
+compass all follow the new arrangement. First-time visitors start with the chambers in order (I at the top);
+the shuffling begins with the first strike. See `src/animation/castleTurn.js` and `src/world/worldFrame.js`.
+
+## Choosing who falls
+
+After **Enter the castle**, the camera turns to face your figure on the balcony. Choose from the seven
+names (**You, Tanjiro, Giyu, Muzan, Zenitsu, Inosuke, Akaza**) with the buttons, ← / → or the arrows, pick
+first or third person, then **Descend**.
+
+- The selected character's image (`public/images/<name>.webp`) appears on the left of the information card.
+  "You" shows a silhouette.
+- Their audio (`public/audio/<name>.mp3`) crossfades in on selection and keeps looping through the fall and
+  the chambers. "You" uses the castle theme.
+- The 3D figure is a procedural body (outfit, hair, prop and colours per entry). Set `model` to a GLB to use
+  your own model instead.
+
+All of this is configured in **`src/content/characters.js`**. Missing files fall back to the silhouette, the
+castle theme and the procedural body.
+
+## Third-person view
+
+Choose **Third person** on the title screen or in Settings, or press **V** at any time. You then see your
+wanderer, an original figure with a straw kasa hat, an indigo robe and a paper lantern. It walks, idles and
+falls with arms spread and robe fluttering. The over-the-shoulder camera pulls in so it never passes through
+chamber walls, and it hides the figure when it has to come very close. See `src/player/PlayerAvatar.jsx`.
 
 ## How it works
 
@@ -80,14 +122,16 @@ src/
     InfinityHall.jsx         renders strata, clusters, light shafts and chambers
     DistantTowers.jsx        far towers with world-space procedural windows
   rooms/
-    roomDefs.js              chamber placement, walkable areas, obstacles, stations, landing poses
+    roomDefs.js              chamber slots + shuffling, walkable areas, obstacles, stations, landing poses
     chamberBuilder.js        chamber shell: coffered ceiling, shoji bays, gate, lantern pier, beacons
     PortfolioRoom.jsx        shell + LOD-mounted interior
     interiors/*.jsx          About / Skills / Projects / Experience / Contact set pieces
   player/
-    PlayerController.jsx     first-person controller (falling ⇄ grounded), runs first each frame
+    PlayerController.jsx     camera controller (first / third person, falling ⇄ grounded), runs first each frame
+    PlayerAvatar.jsx         the third-person wanderer and its procedural animation
     motion.js, collision.js  fall physics, air control, soft shaft walls, wall-sliding collision, proximity
   animation/timelines.js     GSAP cinematics: intro fall, landing, return leap, fast travel
+  animation/castleTurn.js    biwa-driven 90° castle turn + chamber reshuffle
   scene/                     Canvas, lighting (pooled lights + shadowed key light), atmosphere, post FX
   ui/                        intro, HUD, room panel, chamber map, settings, touch controls, 2D fallback
 ```
@@ -101,8 +145,8 @@ Highlights:
   patch projects UVs from each instance's real size, so a 12 m shoji wall tiles its 0.9 × 1.8 m panel. About
   100k instances across six strata render in roughly 150 draw calls.
 - **Impossible space.** Faces mix upright, inverted and sideways rooms, continuous engawa walkways, bridges,
-  corridors fading into darkness, and staircases. Open corner voids show rotating room clusters. Every
-  40–60 s (and on entering or leaving a chamber) the castle *shifts*: clusters swing 90° with a timber groan.
+  corridors fading into darkness, and staircases. Open corner voids show rotating room clusters, and every
+  biwa strike turns the whole castle and reshuffles the chambers (see above).
 - **Lighting.** A fixed pool of point lights follows the nearest lantern anchors (no shader recompiles), plus
   one shadow-casting key light in the nearest chamber. Lanterns and paper bloom, and a fog-matched sky gives
   the depth haze.

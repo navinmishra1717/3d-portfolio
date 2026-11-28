@@ -3,8 +3,7 @@ import gsap from 'gsap';
 import { useStore } from '../state/store.js';
 import { profile } from '../content/portfolio.js';
 import { audio } from '../audio/AudioManager.js';
-import { input } from '../input/InputManager.js';
-import { playIntroFall } from '../animation/timelines.js';
+import { playChooseIn } from '../animation/timelines.js';
 
 export function IntroScreen() {
   const phase = useStore((s) => s.phase);
@@ -38,7 +37,6 @@ export function IntroScreen() {
     audio.muted = store.settings.muted;
     audio.ambience = store.settings.ambience;
     audio.start().then((src) => store.setAudioSource(src));
-    if (!store.isTouch) input.requestPointerLock();
     gsap.to(rootRef.current, {
       opacity: 0,
       duration: store.settings.reducedMotion ? 0.4 : 1.4,
@@ -48,15 +46,13 @@ export function IntroScreen() {
         if (rootRef.current) rootRef.current.style.display = 'none';
       },
     });
-    playIntroFall();
+    // Next: choose who falls (camera turns to face the wanderer on the balcony).
+    playChooseIn();
   };
 
   return (
     <section ref={rootRef} className="intro" aria-labelledby="intro-title">
       <div className="intro-inner">
-        <div className="intro-kanji" aria-hidden="true" data-reveal>
-          果てなき城
-        </div>
         <div className="intro-kicker" data-reveal data-ls="0.32em">
           {profile.name} · {profile.role}
         </div>

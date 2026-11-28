@@ -4,12 +4,13 @@ import { PALETTE, QUALITY } from '../config/constants.js';
 import { useStore } from '../state/store.js';
 import { input } from '../input/InputManager.js';
 import { PlayerController } from '../player/PlayerController.jsx';
-import { InfinityHall } from '../world/InfinityHall.jsx';
+import { InfinityHall, WorldFrame } from '../world/InfinityHall.jsx';
+import { PlayerAvatar } from '../player/PlayerAvatar.jsx';
 import { DistantTowers } from '../world/DistantTowers.jsx';
 import { useWorld } from '../world/useWorld.js';
 import { treadmill } from '../world/treadmill.js';
 import { Sky, Particles } from './Atmosphere.jsx';
-import { Lighting } from './Lighting.jsx';
+import { Lighting, LightPool } from './Lighting.jsx';
 import { PostFX } from './PostFX.jsx';
 
 /** Generates the world, then warms it up (GPU upload + shader compile) before reporting ready. */
@@ -83,8 +84,13 @@ export default function Experience() {
         <PlayerController />
         <Sky />
         <Lighting quality={quality} />
-        <World />
-        <DistantTowers count={qualityName === 'high' ? 44 : 28} />
+        {/* Everything architectural turns together on each biwa strike. */}
+        <WorldFrame>
+          <World />
+          <DistantTowers count={qualityName === 'high' ? 44 : 28} />
+          <LightPool count={quality.poolLights} />
+        </WorldFrame>
+        <PlayerAvatar />
         <Particles dust={quality.dust} embers={quality.embers} />
         <PostFX mode={quality.postfx} reducedMotion={reducedMotion} />
       </Canvas>

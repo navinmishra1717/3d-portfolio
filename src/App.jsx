@@ -4,6 +4,7 @@ import { audio } from './audio/AudioManager.js';
 import { input } from './input/InputManager.js';
 import { hasWebGL } from './utils/device.js';
 import { registerFader } from './animation/fader.js';
+import { bindCastleTurnsToBiwa } from './animation/castleTurn.js';
 import { ErrorBoundary } from './ui/ErrorBoundary.jsx';
 import { FallbackPortfolio } from './ui/FallbackPortfolio.jsx';
 import { IntroScreen } from './ui/IntroScreen.jsx';
@@ -12,6 +13,8 @@ import { RoomOverlay } from './ui/RoomOverlay.jsx';
 import { ChamberMap } from './ui/ChamberMap.jsx';
 import { SettingsPanel } from './ui/SettingsPanel.jsx';
 import { TouchControls } from './ui/TouchControls.jsx';
+import { CharacterSelect } from './ui/CharacterSelect.jsx';
+import { characterById } from './content/characters.js';
 
 // The 3D bundle is split out so the fallback page never downloads it.
 const Experience = lazy(() => import('./scene/Experience.jsx'));
@@ -20,10 +23,11 @@ function useGlobalActions() {
   useEffect(() => {
     return input.on((action) => {
       const s = useStore.getState();
-      if (action === 'map' && s.phase !== 'loading' && s.phase !== 'intro') s.setMapOpen(!s.mapOpen);
+      if (action === 'map' && !['loading', 'intro', 'choosing'].includes(s.phase)) s.setMapOpen(!s.mapOpen);
       if (action === 'mute') s.updateSettings({ muted: !s.settings.muted });
       if (action === 'panel' && s.phase === 'room') s.togglePanel();
       if (action === 'help') s.setHelpVisible(!s.helpVisible);
+      if (action === 'view') s.updateSettings({ view: s.settings.view === 'third' ? 'first' : 'third' });
     });
   }, []);
 }
@@ -43,6 +47,19 @@ function useAudioSettings() {
   }, []);
 }
 
+/**
+ * The chosen character's theme replaces the castle theme from the select
+ * screen onward (and through the fall). Characters without one use the castle theme.
+ */
+function useCharacterTheme() {
+  const character = useStore((s) => s.settings.character);
+  const phase = useStore((s) => s.phase);
+  useEffect(() => {
+    if (phase === 'loading' || phase === 'intro') return;
+    audio.setTrack(characterById[character]?.theme ?? null, phase === 'choosing' ? 0.7 : 1.5);
+  }, [character, phase === 'loading' || phase === 'intro']); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
 export default function App() {
   const fallbackMode = useStore((s) => s.fallbackMode);
   const contextLost = useStore((s) => s.contextLost);
@@ -51,6 +68,8 @@ export default function App() {
   const [crashed, setCrashed] = useState(false);
   useGlobalActions();
   useAudioSettings();
+  useEffect(() => bindCastleTurnsToBiwa(), []);
+  useCharacterTheme();
   useEffect(() => {
     if (fallbackMode) audio.setWind(0);
   }, [fallbackMode]);
@@ -71,6 +90,7 @@ export default function App() {
         <div className="grade" aria-hidden="true" />
         <div ref={registerFader} className="fader" aria-hidden="true" />
         <IntroScreen />
+        <CharacterSelect />
         <HUD />
         <RoomOverlay />
         <ChamberMap />
