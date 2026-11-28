@@ -57,7 +57,7 @@ export function IntroScreen() {
           {profile.name} · {profile.role}
         </div>
         <h1 id="intro-title" data-reveal data-ls="0.06em">
-          The Endless <em>Castle</em>
+          The Infinity <em>Castle</em>
         </h1>
         <p className="intro-copy" data-reveal>
           A portfolio you fall into. Drift through impossible halls,

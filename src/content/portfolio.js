@@ -77,8 +77,8 @@ export const skills = [
 
 export const projects = [
   {
-    id: 'endless-castle',
-    title: 'The Endless Castle',
+    id: 'infinity-castle',
+    title: 'The infinity Castle',
     year: '2026',
     kind: 'Creative Development',
     summary:
@@ -86,7 +86,7 @@ export const projects = [
     stack: ['React', 'Three.js', 'R3F', 'GSAP', 'Web Audio'],
     links: [{ label: 'Source', href: 'https://github.com/' }],
     // Optional: a GLB shown on this project's pedestal instead of the procedural artifact,
-    // e.g. model: '/models/endless-castle.glb', modelScale: 0.5
+    // e.g. model: '/models/infinity-castle.glb', modelScale: 0.5
   },
   {
     id: 'ledger',
