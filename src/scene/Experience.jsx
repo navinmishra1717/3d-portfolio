@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { PALETTE, QUALITY } from '../config/constants.js';
 import { useStore } from '../state/store.js';
@@ -13,37 +13,68 @@ import { Sky, Particles } from './Atmosphere.jsx';
 import { Lighting, LightPool } from './Lighting.jsx';
 import { PostFX } from './PostFX.jsx';
 
-/** Generates the world, then warms it up (GPU upload + shader compile) before reporting ready. */
+/**
+ * Generates the world, then warms it up before reporting ready. On first load
+ * the strata mount one per frame, and the hall stays hidden while its shaders compile in the background
+ * (KHR_parallel_shader_compile), so no frame stalls on shader linking and the
+ * intro keeps animating. Then a few frames upload the instance buffers.
+ */
 function World() {
   const chunks = useWorld();
   const { gl, scene, camera } = useThree();
+  const hall = useRef();
+  const [shown, setShown] = useState(() => useStore.getState().ready);
+  // First load mounts one stratum per frame (instancing them in one commit is a long task).
+  const [count, setCount] = useState(0);
+  const mountedCount = shown ? chunks.length : Math.min(count, chunks.length);
+  const mounted = useMemo(() => chunks.slice(0, mountedCount), [chunks, mountedCount]);
+  const allMounted = chunks.length > 0 && mountedCount === chunks.length;
   const frames = useRef(-1);
 
   useEffect(() => {
-    if (!chunks.length) return;
-    treadmill.warmup = 3;
-    frames.current = 0;
-  }, [chunks]);
+    if (!allMounted) return;
+    let cancelled = false;
+    const reveal = () => {
+      if (cancelled) return;
+      treadmill.warmup = 3;
+      setShown(true);
+      frames.current = 0;
+    };
+    if (useStore.getState().ready || !hall.current) {
+      reveal(); // quality change mid-visit: never hide the castle
+      return;
+    }
+    useStore.getState().setLoading(0.9, 'Lighting the lanterns');
+    let compiled;
+    try {
+      compiled = gl.compileAsync(hall.current, camera, scene);
+    } catch {
+      compiled = Promise.resolve(); // compiling ahead is an optimisation only
+    }
+    const giveUp = new Promise((r) => setTimeout(r, 8000));
+    Promise.race([compiled, giveUp]).then(reveal, reveal);
+    return () => {
+      cancelled = true;
+    };
+  }, [chunks, allMounted]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useFrame(() => {
+    if (!shown && count < chunks.length) setCount(count + 1);
     if (frames.current < 0) return;
     frames.current++;
-    if (frames.current === 2) {
-      try {
-        gl.compile(scene, camera);
-      } catch {
-        /* compile is an optimisation only */
-      }
-      useStore.getState().setLoading(0.95, 'Opening the gate');
-    }
-    if (frames.current === 6) {
+    if (frames.current === 1) useStore.getState().setLoading(0.95, 'Opening the gate');
+    if (frames.current === 4) {
       useStore.getState().setLoading(1, 'Ready');
       useStore.getState().setReady();
       frames.current = -1;
     }
   });
 
-  return chunks.length ? <InfinityHall chunks={chunks} /> : null;
+  return mounted.length ? (
+    <group ref={hall} visible={shown}>
+      <InfinityHall chunks={mounted} />
+    </group>
+  ) : null;
 }
 
 export default function Experience() {

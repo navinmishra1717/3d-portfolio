@@ -15,9 +15,11 @@ import { SettingsPanel } from './ui/SettingsPanel.jsx';
 import { TouchControls } from './ui/TouchControls.jsx';
 import { CharacterSelect } from './ui/CharacterSelect.jsx';
 import { characterById } from './content/characters.js';
+import { loadTextures } from './architecture/textures.js';
 
 // The 3D bundle is split out so the fallback page never downloads it.
-const Experience = lazy(() => import('./scene/Experience.jsx'));
+// The kit textures are painted in a worker while that bundle downloads.
+const Experience = lazy(() => Promise.all([import('./scene/Experience.jsx'), loadTextures()]).then(([mod]) => mod));
 
 function useGlobalActions() {
   useEffect(() => {
@@ -39,8 +41,14 @@ function useAudioSettings() {
   useEffect(() => audio.setVolume(volume), [volume]);
   useEffect(() => audio.setMuted(muted), [muted]);
   useEffect(() => audio.setAmbience(ambience), [ambience]);
+  // Fetch the soundtrack once the castle is ready, so it doesn't compete with
+  // the 3D bundle for bandwidth (start() still awaits it if Enter comes first).
+  const ready = useStore((s) => s.ready);
+  const fallbackMode = useStore((s) => s.fallbackMode);
   useEffect(() => {
-    audio.preload();
+    if (ready || fallbackMode) audio.preload();
+  }, [ready, fallbackMode]);
+  useEffect(() => {
     const onVis = () => (document.hidden ? audio.suspend() : audio.resume());
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);
