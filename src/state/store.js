@@ -14,6 +14,8 @@ const defaultSettings = {
   muted: false,
   ambience: true,
   quality: detectQuality(),
+  view: 'first', // 'first' | 'third'
+  character: 'ember', // see src/content/characters.js
 };
 
 function loadSettings() {
@@ -35,7 +37,7 @@ function saveSettings(settings) {
 }
 
 // ─── Reactive store (UI + phase machine) ────────────────────────────────────
-// phase: loading → intro → entering → falling ⇄ landing → room → returning → falling
+// phase: loading → intro → choosing → entering → falling ⇄ landing → room → returning → falling
 export const useStore = create((set, get) => ({
   phase: 'loading',
   ready: false,
@@ -55,6 +57,8 @@ export const useStore = create((set, get) => ({
   fallbackMode: false, // simple 2D portfolio (no WebGL / user choice)
   contextLost: false,
   shiftId: 0, // increments on every "castle shift" cinematic
+  turnId: 0, // increments on every biwa strike that turns the castle 90°
+  layoutVersion: 0, // increments when chambers are reshuffled
   isTouch: isTouchDevice(),
 
   settings: loadSettings(),
@@ -79,6 +83,8 @@ export const useStore = create((set, get) => ({
   setFallbackMode: (fallbackMode) => set({ fallbackMode }),
   setAudioSource: (audioSource) => set({ audioSource }),
   triggerShift: () => set((s) => ({ shiftId: s.shiftId + 1 })),
+  announceTurn: () => set((s) => ({ turnId: s.turnId + 1 })),
+  bumpLayout: () => set((s) => ({ layoutVersion: s.layoutVersion + 1 })),
   updateSettings: (patch) => {
     const settings = { ...get().settings, ...patch };
     saveSettings(settings);
@@ -99,6 +105,9 @@ export const runtime = {
   cinematic: false, // when true GSAP timelines own pos/yaw/pitch/roll/fov
   speed: 0,
   fallSpeed: 0,
+  boom: 0, // current third-person camera distance (0 in first person)
+  camPose: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, // last applied camera pose
+  chooseCam: { active: false, x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }, // free camera for the character-select screen
   ignoreRoomId: null, // room just left; suppress its landing prompt until clear
   ignoreUntilY: 0,
   lastShiftTime: 0,

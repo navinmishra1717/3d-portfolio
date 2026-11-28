@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { Billboard } from '@react-three/drei';
 import { BatchMesh, useBatch } from '../../architecture/BatchMesh.jsx';
 import { experience } from '../../content/portfolio.js';
 import { Label, useEased, useStationActive } from './shared.jsx';
@@ -40,6 +41,7 @@ function YearMarker({ entry, station, accent, index }) {
         <meshStandardMaterial color="#e9c48c" emissive={accent} emissiveIntensity={0.9} roughness={0.8} />
       </mesh>
       <group ref={group} position={[station.postX * 0.55, 3.05, station.z]}>
+        <Billboard lockX lockZ>
         <Label size={0.62} color={accent} glow letterSpacing={0.06}>
           {entry.year}
         </Label>
@@ -49,6 +51,7 @@ function YearMarker({ entry, station, accent, index }) {
         <Label position={[0, -0.82, 0]} size={0.11} color="#d8b48a" letterSpacing={0.2}>
           {entry.company.toUpperCase()}
         </Label>
+        </Billboard>
       </group>
     </group>
   );

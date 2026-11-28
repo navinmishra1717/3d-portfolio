@@ -85,6 +85,7 @@ class InputManager {
         }
       }
       if (e.code === 'KeyH') this.emit('help');
+      if (e.code === 'KeyV') this.emit('view');
     }
     this.keys.add(e.code);
   }

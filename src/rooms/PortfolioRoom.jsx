@@ -7,7 +7,7 @@ import { roomAnchors } from '../world/treadmill.js';
 import { useStore, runtime } from '../state/store.js';
 import { QUALITY, WORLD } from '../config/constants.js';
 import { periodicDelta } from '../utils/device.js';
-import { DOOR } from './roomDefs.js';
+import { DOOR, SLOT_FRAME } from './roomDefs.js';
 import { Label } from './interiors/shared.jsx';
 import { SilentBoundary } from '../ui/ErrorBoundary.jsx';
 import { AboutInterior } from './interiors/AboutInterior.jsx';
@@ -44,21 +44,29 @@ function useNear(room, range = 75) {
  * plaque and floating location sign, and the room's interactive interior.
  * Positioned in its stratum's local space.
  */
-export function PortfolioRoom({ room }) {
-  const shadows = useStore((s) => (QUALITY[s.settings.quality] ?? QUALITY.high).shadows);
-  const batch = useMemo(() => {
+// Shells depend only on the chamber's size, so they survive reshuffles.
+const shellCache = new Map();
+function getShell(room) {
+  if (!shellCache.has(room.id)) {
     const b = new ArchBatch();
     buildChamberShell(b, room);
-    return b;
-  }, [room]);
+    shellCache.set(room.id, b);
+  }
+  return shellCache.get(room.id);
+}
 
+export function PortfolioRoom({ room, slotIndex }) {
+  const shadows = useStore((s) => (QUALITY[s.settings.quality] ?? QUALITY.high).shadows);
+  const batch = useMemo(() => getShell(room), [room]);
+
+  // Light anchors in castle (canonical) space: the light pool turns with the castle.
   useEffect(() => {
     roomAnchors.set(
       room.id,
-      batch.anchors.map((a, i) => ({ ...room.toWorld(a.x, a.y, a.z), strength: a.strength, color: a.color, key: `room:${room.id}:${i}` }))
+      batch.anchors.map((a, i) => ({ ...room.toCanonical(a.x, a.y, a.z), strength: a.strength, color: a.color, key: `room:${room.id}:${slotIndex}:${i}` }))
     );
     return () => roomAnchors.delete(room.id);
-  }, [batch, room]);
+  }, [batch, room, slotIndex]);
 
   const near = useNear(room);
   const Interior = INTERIORS[room.id];
@@ -73,10 +81,10 @@ export function PortfolioRoom({ room }) {
             {room.numeral}
           </Label>
           {/* Floating location sign, readable from the shaft */}
-          <Label position={[0, room.height + 4.6, 5.6]} size={0.95} color="#f6e3c8" glow letterSpacing={0.06}>
+          <Label position={[0, SLOT_FRAME.top + 1.4, 5.6]} size={0.95} color="#f6e3c8" glow letterSpacing={0.06}>
             {room.subtitle.toUpperCase()}
           </Label>
-          <Label position={[0, room.height + 3.65, 5.6]} size={0.34} color={room.accent} glow letterSpacing={0.18}>
+          <Label position={[0, SLOT_FRAME.top + 0.45, 5.6]} size={0.34} color={room.accent} glow letterSpacing={0.18}>
             {`${room.numeral} · ${room.title}`}
           </Label>
           {near && Interior && <Interior room={room} />}

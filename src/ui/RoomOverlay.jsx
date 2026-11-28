@@ -57,7 +57,7 @@ export function RoomOverlay() {
         <aside ref={panelRef} className="room-panel" style={{ '--accent': room.accent }} aria-labelledby="room-title">
           <div className="panel-head">
             <div className="eyebrow" data-anim>
-              <span className="kanji" aria-hidden="true">{room.kanji}</span> {room.numeral} · {room.subtitle}
+              {room.numeral} · {room.subtitle}
             </div>
             <h2 id="room-title" data-anim>
               {room.title}

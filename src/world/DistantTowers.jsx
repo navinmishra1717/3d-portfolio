@@ -9,12 +9,16 @@ import { createRng } from './rng.js';
 const vertex = /* glsl */ `
 #include <common>
 #include <fog_pars_vertex>
+uniform float uYOffset;
 varying vec3 vWorld;
 varying vec3 vN;
 void main() {
-  vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
-  vWorld = wp.xyz;
-  vN = normalize(mat3(modelMatrix * instanceMatrix) * normal);
+  // Window pattern lives in castle space (instance space + the mesh's vertical follow),
+  // so it stays fixed on the facades while the whole castle turns.
+  vec4 lp = instanceMatrix * vec4(position, 1.0);
+  vWorld = lp.xyz + vec3(0.0, uYOffset, 0.0);
+  vN = normalize(mat3(instanceMatrix) * normal);
+  vec4 wp = modelMatrix * lp;
   vec4 mvPosition = viewMatrix * wp;
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
@@ -65,7 +69,7 @@ export function DistantTowers({ count = 44 }) {
       vertexShader: vertex,
       fragmentShader: fragment,
       fog: true,
-      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uPeriod: { value: WORLD.PERIOD }, uTime: { value: 0 } }]),
+      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uPeriod: { value: WORLD.PERIOD }, uTime: { value: 0 }, uYOffset: { value: 0 } }]),
     });
     const towerMesh = new THREE.InstancedMesh(box, material, count);
     const slabMat = new THREE.MeshStandardMaterial({ color: '#1a0c08', roughness: 0.9 });
@@ -98,7 +102,10 @@ export function DistantTowers({ count = 44 }) {
   }, [count]);
 
   useFrame(({ camera }) => {
-    if (towersRef.current) towersRef.current.position.y = camera.position.y;
+    if (towersRef.current) {
+      towersRef.current.position.y = camera.position.y;
+      towersRef.current.material.uniforms.uYOffset.value = camera.position.y;
+    }
     // Slabs snap to their step so they stay fixed in world space (12 divides the period).
     if (slabsRef.current) slabsRef.current.position.y = Math.round(camera.position.y / SLAB_STEP) * SLAB_STEP;
   });

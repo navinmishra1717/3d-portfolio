@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { X } from 'lucide-react';
 import { useStore } from '../state/store.js';
 import { input } from '../input/InputManager.js';
+import { characters } from '../content/characters.js';
 
 function Row({ label, children, hint }) {
   return (
@@ -40,6 +41,21 @@ export function SettingsPanel() {
         <div className="eyebrow">Settings</div>
         <h2 id="settings-title">Tune the castle</h2>
 
+        <Row label="View" hint="Third person shows your wanderer; press V to switch">
+          <select value={settings.view} onChange={(e) => update({ view: e.target.value })}>
+            <option value="first">First person</option>
+            <option value="third">Third person</option>
+          </select>
+        </Row>
+        <Row label="Character" hint="Visible in third person">
+          <select value={settings.character} onChange={(e) => update({ character: e.target.value })}>
+            {characters.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name} · {c.title}
+              </option>
+            ))}
+          </select>
+        </Row>
         <Row label="Look sensitivity" hint={`${settings.sensitivity.toFixed(2)}×`}>
           <input type="range" min={0.3} max={2.5} step={0.05} value={settings.sensitivity} onChange={(e) => update({ sensitivity: Number(e.target.value) })} />
         </Row>

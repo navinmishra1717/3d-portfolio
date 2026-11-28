@@ -54,7 +54,6 @@ export function ChamberMap() {
                   <b>{r.title}</b>
                   <small>{r.subtitle}</small>
                 </span>
-                <span className="kanji" aria-hidden="true">{r.kanji}</span>
               </button>
             </li>
           ))}

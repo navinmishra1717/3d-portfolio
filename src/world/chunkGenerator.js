@@ -8,7 +8,7 @@ import { ArchBatch } from '../architecture/ArchBatch.js';
 import * as kit from '../architecture/kit.js';
 import { WORLD } from '../config/constants.js';
 import { createRng } from './rng.js';
-import { SIDES, SIDE_NAMES, roomsByChunk, rotYInverse } from '../rooms/roomDefs.js';
+import { SIDES, SIDE_NAMES, slotByChunk, rotYInverse } from '../rooms/roomDefs.js';
 
 const S = WORLD.SHAFT_HALF;
 const C = WORLD.CHUNK_HEIGHT;
@@ -194,7 +194,7 @@ function faceU(sideName, wx, wz) {
   return rotYInverse(wx - sd.origin[0], wz - sd.origin[2], sd.theta)[0];
 }
 
-function buildBridges(b, rng, room, exclusionsBySide) {
+function buildBridges(b, rng, slot, exclusionsBySide) {
   const count = rng.int(1, 2);
   const used = [];
   for (let i = 0; i < count; i++) {
@@ -203,7 +203,7 @@ function buildBridges(b, rng, room, exclusionsBySide) {
     do {
       y = -rng.range(6, C - 8);
       tries++;
-    } while ((used.some((u) => Math.abs(u - y) < 14) || (room && Math.abs(y - room.chunkLocalY) < 13)) && tries < 20);
+    } while ((used.some((u) => Math.abs(u - y) < 14) || (slot && Math.abs(y - slot.floorY) < 13)) && tries < 20);
     if (tries >= 20) continue;
     used.push(y);
     const off = rng.sign() * 11.3;
@@ -352,7 +352,7 @@ function clusterFacadeStair(rng) {
   return { batch: b, axis: 'x', speed: rng.sign() * rng.range(0.05, 0.1) };
 }
 
-function buildClusters(rng, room, corners, bridgeYs, exclusionsBySide) {
+function buildClusters(rng, slot, corners, bridgeYs, exclusionsBySide) {
   const clusters = [];
   const makers = [clusterTumbler, clusterWheel, clusterInvertedPavilion, clusterCross];
   const n = rng.int(2, 3);
@@ -364,7 +364,7 @@ function buildClusters(rng, room, corners, bridgeYs, exclusionsBySide) {
     clusters.push({ ...c, position: [cx * 22, y, cz * 22], shiftAngle: rng.sign() * HALF_PI, shiftDelay: i * 0.35 });
   }
   // Facade "clock-hand" staircase: rotates about the face normal.
-  const side = rng.pick(SIDE_NAMES.filter((s) => !room || s !== room.side));
+  const side = rng.pick(SIDE_NAMES.filter((s) => !slot || s !== slot.side));
   const sd = SIDES[side];
   const u = rng.range(-9, 9);
   let v = -rng.range(10, C - 10);
@@ -413,9 +413,10 @@ function buildIntroBalcony(b) {
 
 export function generateChunk(index, quality) {
   const rng = createRng(1009 + index * 7919);
-  const room = roomsByChunk[index] ?? null;
+  // A chamber slot (any chamber may occupy it; they reshuffle as the castle turns).
+  const slot = slotByChunk[index] ?? null;
   const exclusionsBySide = Object.fromEntries(SIDE_NAMES.map((s) => [s, []]));
-  if (room) exclusionsBySide[room.side].push(room.exclusion);
+  if (slot) exclusionsBySide[slot.side].push(slot.exclusion);
   if (index === 0) exclusionsBySide.north.push({ u0: -7, u1: 7, v0: -18, v1: -2 });
 
   const b = new ArchBatch();
@@ -423,8 +424,8 @@ export function generateChunk(index, quality) {
 
   const corners = [[1, 1], [1, -1], [-1, 1], [-1, -1]].sort(() => rng.next() - 0.5);
   buildCornerPillars(b, rng);
-  const bridgeYs = buildBridges(b, rng, room, exclusionsBySide);
-  const clusters = buildClusters(rng, room, corners, bridgeYs, exclusionsBySide);
+  const bridgeYs = buildBridges(b, rng, slot, exclusionsBySide);
+  const clusters = buildClusters(rng, slot, corners, bridgeYs, exclusionsBySide);
   buildOutwardCorridors(b, rng, exclusionsBySide);
   buildFacadeStairs(b, rng, exclusionsBySide);
   for (const side of SIDE_NAMES) buildFace(b, rng, side, { exclusions: exclusionsBySide[side], density, anchorsEvery: 0.35 });
@@ -450,6 +451,6 @@ export function generateChunk(index, quality) {
     clusters,
     anchors,
     rays: godRays(rng),
-    room,
+    slot,
   };
 }

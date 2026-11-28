@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import * as kit from '../architecture/kit.js';
-import { DOOR, PLATFORM } from './roomDefs.js';
+import { DOOR, PLATFORM, SLOT_FRAME } from './roomDefs.js';
 
 /**
  * Builds the architectural shell of a portfolio chamber in room-local space:
@@ -52,9 +52,10 @@ export function buildChamberShell(b, room) {
   }
 
   // ── Front wall with doorway (interior + exterior faces) ──
-  const ext = room.exclusion.u1; // fill the facade gap left for this chamber
-  const top = room.exclusion.v1 - room.chunkLocalY;
-  const bottom = room.exclusion.v0 - room.chunkLocalY;
+  // Fill the facade gap reserved by the slot (sized for the largest chamber).
+  const ext = SLOT_FRAME.u1;
+  const top = SLOT_FRAME.top;
+  const bottom = SLOT_FRAME.bottom;
   const dw = DOOR.width / 2;
   // Left and right wall blocks
   for (const s of [-1, 1]) {
@@ -75,7 +76,7 @@ export function buildChamberShell(b, room) {
   b.box('dark', 0, (bottom - 0.6) / 2, -0.4, ext * 2, Math.abs(bottom) - 0.6, 0.6);
   for (let x = -ext + 1; x < ext; x += 2.2) b.box('wood', x, bottom / 2, 0.1, 0.24, Math.abs(bottom), 0.24, 0.6);
   // Grand exterior eave
-  kit.eaveRoof(b, { y: H + 0.9, z: -1.6, width: ext * 2 - 1, depth: 3.2, overhang: 2.2, pitch: 0.38 });
+  kit.eaveRoof(b, { y: Math.max(H + 0.9, top - 3.2), z: -1.6, width: ext * 2 - 1, depth: 3.2, overhang: 2.2, pitch: 0.38 });
 
   // ── The portal gate ──
   b.within([0, 0, 0.45], [0, 0, 0], () => kit.portalGate(b, { width: DOOR.width + 0.6, height: DOOR.height, accent }));
