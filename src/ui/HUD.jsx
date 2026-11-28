@@ -161,7 +161,7 @@ export function HUD() {
               <path d="M4 6.5h8M4 9.5h8M6 1.5h4M6 14.5h4" stroke="currentColor" strokeWidth="1.1" />
             </svg>
           </span>
-          <span>The Endless Castle</span>
+          <span>The Infinity Castle</span>
         </div>
         <div className="hud-actions">
           {inWorld && (

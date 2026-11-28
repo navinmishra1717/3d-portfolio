@@ -16,7 +16,7 @@ export function FallbackPortfolio({ reason = 'choice', canReturn = false }) {
   return (
     <div className="fallback">
       <header className="fallback-head">
-        <div className="fallback-kicker">The Endless Castle · simple version</div>
+        <div className="fallback-kicker">The Infinity Castle · simple version</div>
         <h1>{profile.name}</h1>
         <p className="fallback-role">{profile.role} · {profile.location}</p>
         {note && <p className="fallback-note" role="status">{note}</p>}

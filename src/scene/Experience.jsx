@@ -104,7 +104,7 @@ export default function Experience() {
           if (import.meta.env.DEV && window.__castle) window.__castle.three = state;
           gl.setClearColor('#050306');
           gl.domElement.setAttribute('tabindex', '0');
-          gl.domElement.setAttribute('aria-label', 'The Endless Castle, an explorable 3D portfolio. Use W A S D to move and the mouse to look.');
+          gl.domElement.setAttribute('aria-label', 'The Infinity Castle, an explorable 3D portfolio. Use W A S D to move and the mouse to look.');
           gl.domElement.addEventListener('webglcontextlost', (event) => {
             event.preventDefault();
             useStore.setState({ contextLost: true });

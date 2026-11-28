@@ -1,6 +1,6 @@
-# The Endless Castle — an explorable 3D portfolio
+# The Infinity Castle — an explorable 3D portfolio
 
-A first-person portfolio set inside an impossible, endless Japanese castle. Visitors fall through a vast
+A first-person portfolio set inside an impossible, infinite Japanese castle. Visitors fall through a vast
 vertical interior of shoji-lit rooms, red-lacquered walkways, floating lanterns and rotating architecture,
 then land in five chambers that hold the portfolio:
 
